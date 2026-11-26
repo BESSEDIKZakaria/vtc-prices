@@ -23,42 +23,132 @@ async function api(url, opts = {}) {
   return j;
 }
 
-// ------------------------------------------------------------ devices
+// ------------------------------------------------------------ phones (setup checklist)
+const GUIDES = {
+  xiaomi: ["الإعدادات ← حول الهاتف ← اضغط 7 مرات على «إصدار HyperOS» أو «إصدار MIUI».",
+           "الإعدادات ← إعدادات إضافية ← خيارات المطور.",
+           "فعّل: «تصحيح أخطاء USB» + «التثبيت عبر USB» + «تصحيح أخطاء USB (إعدادات الأمان)». الأخير يحتاج حساب Mi وشريحة SIM والإنترنت."],
+  samsung: ["الإعدادات ← حول الهاتف ← معلومات البرنامج ← اضغط 7 مرات على «رقم الإصدار».",
+            "الإعدادات ← خيارات المطور ← فعّل «تصحيح أخطاء USB»."],
+  oppo: ["الإعدادات ← حول الجهاز ← الإصدار ← اضغط 7 مرات على «رقم الإصدار».",
+         "الإعدادات ← إعدادات إضافية ← خيارات المطور ← فعّل «تصحيح أخطاء USB» و«تعطيل مراقبة الأذونات»."],
+  huawei: ["الإعدادات ← حول الهاتف ← اضغط 7 مرات على «رقم الإصدار».",
+           "الإعدادات ← النظام والتحديثات ← خيارات المطور ← فعّل «تصحيح أخطاء USB»."],
+  other: ["الإعدادات ← حول الهاتف ← اضغط 7 مرات على «رقم الإصدار» (Build number).",
+          "الإعدادات ← النظام ← خيارات المطور ← فعّل «تصحيح أخطاء USB»."],
+};
+const BRANDS = { xiaomi: "Xiaomi / Redmi / POCO", samsung: "Samsung", oppo: "Oppo / Realme / OnePlus", huawei: "Huawei / Honor", other: "أخرى" };
+let guideBrand = load("guideBrand", "xiaomi");
+let lastPhonesJson = "";
+
 async function loadDevices() {
-  $("#devices").innerHTML = '<span class="muted">جاري البحث عن الهواتف…</span>';
-  const j = await api("/api/devices");
-  $("#demo").classList.toggle("hidden", !j.demo);
-  state.devices = j.devices || [];
-  const saved = new Set(load("devices", []));
-  state.selDevices = new Set(state.devices.filter((d) => saved.size === 0 || saved.has(d.serial)).map((d) => d.serial));
-  if (state.selDevices.size === 0) state.devices.forEach((d) => state.selDevices.add(d.serial));
-  renderDevices(j.error);
+  const j = await api("/api/phones");
+  $("#demo").classList.toggle("hidden", !(await api("/api/devices")).demo);
+  if (j.phones) applyPhones(j.phones, true);
   await loadApps();
 }
 
-function renderDevices(error) {
+function applyPhones(phones, first = false) {
+  const json = JSON.stringify(phones);
+  if (json === lastPhonesJson && !first) return;
+  const before = state.devices.map((d) => d.serial).join();
+  lastPhonesJson = json;
+  state.phones = phones;
+  state.devices = phones.filter((p) => p.state === "device").map((p) => ({ serial: p.serial, model: p.model, ready: p.ready }));
+  const saved = new Set(load("devices", []));
+  for (const d of state.devices) {
+    if (first || !before.includes(d.serial)) {
+      if (d.ready && (saved.size === 0 || saved.has(d.serial) || !before.includes(d.serial))) state.selDevices.add(d.serial);
+    }
+  }
+  for (const s of [...state.selDevices]) if (!state.devices.some((d) => d.serial === s)) state.selDevices.delete(s);
+  renderPhones();
+  if (!first && before !== state.devices.map((d) => d.serial).join()) loadApps(true);
+  autoSetup(phones);
+}
+
+// a phone with missing automatic steps: fix them by itself, once per phone (no button needed)
+const autoDone = new Set();
+async function autoSetup(phones) {
+  for (const p of phones) {
+    if (p.state !== "device" || autoDone.has(p.serial) || isRunning()) continue;
+    if (!p.items.some((i) => !i.ok && i.how === "auto")) continue;
+    autoDone.add(p.serial);
+    toast(`⚙ إعداد ${p.model} تلقائياً…`);
+    try {
+      await api(`/api/phones/${encodeURIComponent(p.serial)}/fix`, { method: "POST", body: JSON.stringify({ what: "all" }) });
+      toast(`✓ تم إعداد ${p.model}`);
+    } catch (e) { toast("خطأ: " + e.message); }
+    pollPhones(true);
+  }
+}
+
+function renderPhones() {
   const box = $("#devices");
-  if (!state.devices.length) {
-    box.innerHTML = '<span class="err">لا يوجد هاتف متصل.</span>';
-    $("#devHint").textContent = error ? `خطأ: ${error}` :
-      "وصّل الهاتف بالـ USB، فعّل «تصحيح أخطاء USB» من خيارات المطور، واقبل رسالة السماح في الهاتف ثم اضغط تحديث.";
+  const phones = state.phones || [];
+  if (!phones.length) {
+    box.innerHTML = `<div class="guide"><b>لا يوجد هاتف متصل.</b> فعّل «تصحيح أخطاء USB» مرة واحدة في الهاتف (Android لا يسمح بفعل ذلك من الكمبيوتر)، والباقي يتم وحده:
+      <div class="brands">${Object.entries(BRANDS).map(([k, v]) => `<button class="ghost${k === guideBrand ? " on" : ""}" data-brand="${k}">${v}</button>`).join("")}</div>
+      <ol>${GUIDES[guideBrand].map((x) => `<li>${esc(x)}</li>`).join("")}
+        <li>وصّل الهاتف بكابل USB (يجب أن يكون كابل بيانات وليس شحن فقط). إذا سألك الهاتف عن وضع USB اختر «نقل الملفات».</li>
+        <li>اضغط «سماح» في رسالة الهاتف، وفعّل «السماح دائماً من هذا الكمبيوتر».</li></ol>
+      <span class="muted"><span class="spin"></span> أنتظر الهاتف… يظهر هنا وحده عند توصيله.</span></div>`;
+    $("#devHint").textContent = "";
     return;
   }
-  $("#devHint").textContent = state.devices.length > 1
-    ? "عدة هواتف: التطبيقات ستُوزَّع عليها وتعمل في نفس اللحظة." : "لتشغيل التطبيقات في نفس اللحظة فعلاً يمكنك توصيل أكثر من هاتف.";
-  box.innerHTML = "";
-  for (const d of state.devices) {
-    const el = document.createElement("div");
-    el.className = "chip" + (state.selDevices.has(d.serial) ? " on" : "");
-    el.innerHTML = `📱 ${esc(d.model)} <small>${esc(d.serial)}</small>`;
-    el.onclick = () => {
-      state.selDevices.has(d.serial) ? state.selDevices.delete(d.serial) : state.selDevices.add(d.serial);
-      save("devices", [...state.selDevices]);
-      renderDevices();
-      loadApps();
-    };
-    box.appendChild(el);
+  box.innerHTML = phones.map((p) => {
+    if (p.state === "unauthorized") return `<div class="phone wait"><b>📱 هاتف جديد ينتظر موافقتك</b>
+      <p>انظر إلى شاشة الهاتف واضغط <b>«سماح»</b>، وفعّل «السماح دائماً من هذا الكمبيوتر». إذا لم تظهر الرسالة افصل الكابل وأعد توصيله.</p></div>`;
+    if (p.state !== "device") return `<div class="phone wait"><b>📱 ${esc(p.serial)}</b><p>الهاتف غير مستقر (${esc(p.state)}). افصل الكابل وأعد توصيله.</p></div>`;
+    const sel = state.selDevices.has(p.serial);
+    const missingAuto = p.items.some((i) => !i.ok && i.how === "auto");
+    const rows = p.items.map((i) => `<li class="${i.ok ? "ok" : "no"}"><span>${i.ok ? "✓" : "✗"}</span> ${esc(i.title)}
+      ${i.ok ? "" : `${i.how === "auto" ? `<button class="ghost fix" data-s="${esc(p.serial)}" data-w="${i.id}">إصلاح</button>`
+        : i.how === "open" ? `<button class="ghost fix" data-s="${esc(p.serial)}" data-w="${i.id}">افتح الإعداد على الهاتف</button>` : ""}
+        <small>${esc(i.hint)}</small>`}</li>`).join("");
+    const apps = p.apps.map((a) => a.installed ? `<span class="app ok">${esc(a.name)} ✓</span>`
+      : `<button class="ghost app fix" data-s="${esc(p.serial)}" data-w="store" data-a="${esc(a.package)}" title="يفتح Play Store على الهاتف">${esc(a.name)} ⬇</button>`).join("");
+    return `<div class="phone ${p.ready ? "ready" : "todo"}">
+      <div class="ph-head"><label><input type="checkbox" class="use" data-s="${esc(p.serial)}" ${sel ? "checked" : ""} ${p.ready ? "" : "disabled"}>
+        📱 <b>${esc(p.model)}</b> <small>${esc(p.brand)} · Android ${esc(p.android)}</small></label>
+        <span class="badge2 ${p.ready ? "ok" : "no"}">${p.ready ? "جاهز ✓" : "ينقصه خطوات"}</span></div>
+      ${missingAuto ? `<button class="primary fix all" data-s="${esc(p.serial)}" data-w="all">⚙ إعداد تلقائي</button>` : ""}
+      <ul class="checks">${rows}</ul>
+      <div class="apps-row"><small>التطبيقات:</small> ${apps}</div></div>`;
+  }).join("");
+  $("#devHint").textContent = state.devices.length > 1 ? "عدة هواتف: التطبيقات ستُوزَّع عليها وتعمل في نفس اللحظة." : "";
+}
+
+$("#devices").addEventListener("click", async (e) => {
+  const brand = e.target.closest("[data-brand]");
+  if (brand) { guideBrand = brand.dataset.brand; save("guideBrand", guideBrand); return renderPhones(); }
+  const b = e.target.closest("button.fix");
+  if (!b) return;
+  b.disabled = true; const old = b.textContent; b.textContent = "…";
+  try {
+    const j = await api(`/api/phones/${encodeURIComponent(b.dataset.s)}/fix`, { method: "POST",
+      body: JSON.stringify({ what: b.dataset.w, arg: b.dataset.a || "" }) });
+    toast(j.message || "تم");
+  } catch (err) { toast("خطأ: " + err.message); }
+  b.textContent = old; b.disabled = false;
+  pollPhones(true);
+});
+$("#devices").addEventListener("change", (e) => {
+  if (!e.target.classList.contains("use")) return;
+  const s = e.target.dataset.s;
+  e.target.checked ? state.selDevices.add(s) : state.selDevices.delete(s);
+  save("devices", [...state.selDevices]);
+  loadApps();
+});
+
+// re-check the phones every few seconds (new phone plugged, a setting turned on...), never during a search
+async function pollPhones(once = false) {
+  clearTimeout(pollPhones.t);
+  if (!document.hidden && !isRunning()) {
+    try { const j = await api("/api/phones"); if (j.phones) applyPhones(j.phones); } catch {}
   }
+  if (!once) pollPhones.t = setTimeout(pollPhones, 4000);
+  else pollPhones.t = setTimeout(pollPhones, 4000);
 }
 
 // ------------------------------------------------------------ apps
@@ -429,7 +519,7 @@ $("#hist").addEventListener("click", (e) => {
 });
 $("#copyAll").onclick = () => histGroups.length && copyText(tripsToTSV(histGroups, histApps));
 $("#clearHist").onclick = async () => { if (confirm("مسح كل السجل؟")) { await api("/api/history", { method: "DELETE" }); loadHistory(); } };
-$("#refreshDevices").onclick = () => loadDevices().then(() => loadApps(true));
+$("#refreshDevices").onclick = () => { lastPhonesJson = ""; loadDevices().then(() => loadApps(true)); };
 $("#lowest").checked = load("lowest", true);
 $("#lowest").onchange = (e) => save("lowest", e.target.checked);
 
@@ -459,7 +549,7 @@ async function joinRunning() {
 // rows that were running when the page was closed: mark them done (their prices are in the history)
 rows.forEach((r) => { if (r.status === "queued") r.status = "done"; });
 function boot() {
-  loadDevices().catch((e) => ($("#err").textContent = e.message)).finally(() => { renderRows(); loadHistory(); joinRunning(); });
+  loadDevices().catch((e) => ($("#err").textContent = e.message)).finally(() => { renderRows(); loadHistory(); joinRunning(); pollPhones(); });
   loadShare();
 }
 
