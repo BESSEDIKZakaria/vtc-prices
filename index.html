@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=1795715498">
+<link rel="stylesheet" href="style.css?v=1795716019">
 </head>
 <body>
 <header>
@@ -86,6 +86,27 @@
     <details><summary>السجل المباشر</summary><pre id="log"></pre></details>
   </section>
 
+  <section class="card" id="schedCard">
+    <div class="head"><h2>⏰ البحث المجدول</h2><button class="ghost" id="newSched">+ جدولة جديدة</button></div>
+    <div id="schedForm" class="hidden sched-form">
+      <input id="sName" placeholder="اسم الجدولة (مثال: أسعار الصباح)">
+      <div class="sched-kind">
+        <label><input type="radio" name="sKind" value="daily" checked> كل يوم</label>
+        <label><input type="radio" name="sKind" value="once"> مرة واحدة</label>
+        <label><input type="radio" name="sKind" value="interval"> كل مدة</label>
+      </div>
+      <div data-k="daily" class="kind-row">على الساعة <input type="time" id="sTime" value="08:00">
+        <span class="days" id="sDays"></span></div>
+      <div data-k="once" class="kind-row hidden">في <input type="datetime-local" id="sAt"></div>
+      <div data-k="interval" class="kind-row hidden">كل <input type="number" id="sEvery" min="10" step="5" value="60"> دقيقة (10 على الأقل)</div>
+      <p class="hint" id="sSummary"></p>
+      <div class="actions"><button class="primary" id="saveSched">حفظ الجدولة</button><button class="ghost" id="cancelSched">إلغاء</button></div>
+    </div>
+    <div id="schedList"></div>
+    <label class="toggle hidden" id="autoBox"><input type="checkbox" id="autostart"> شغّل البرنامج تلقائياً مع Windows، حتى تعمل الجدولة بعد إعادة تشغيل الكمبيوتر</label>
+    <p class="hint">الجدولة يقوم بها البرنامج على هذا الكمبيوتر حتى لو أغلقت الصفحة. يجب أن يبقى الكمبيوتر شغالاً والهاتف موصولاً.</p>
+  </section>
+
   <section class="card">
     <div class="head"><h2>سجل الأسعار</h2>
       <div>
@@ -99,6 +120,6 @@
     <div id="toast" class="toast hidden">تم النسخ ✓</div>
   </section>
 </main>
-<script src="app.js?v=1795715498"></script>
+<script src="app.js?v=1795716019"></script>
 </body>
 </html>

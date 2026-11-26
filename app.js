@@ -457,7 +457,7 @@ function groupTrips(results) {
   const groups = new Map();
   for (const r of results) {
     const key = r.job != null ? `${r.job}:${r.trip_id}` : `${(r.time || "").slice(0, 16)}|${r.pickup}|${r.dropoff}`;
-    if (!groups.has(key)) groups.set(key, { key, time: r.time, pickup: r.pickup, dropoff: r.dropoff, byApp: {} });
+    if (!groups.has(key)) groups.set(key, { key, time: r.time, pickup: r.pickup, dropoff: r.dropoff, source: r.source || "", byApp: {} });
     const g = groups.get(key);
     if (r.time < g.time) g.time = r.time;
     g.byApp[r.app_name] = r;
@@ -509,7 +509,7 @@ async function loadHistory() {
         r.lowest != null ? `<span class="low">أدنى: ${fmt(r.lowest)}</span>` : ""}${inter ? "<small>بين الولايات</small>" : ""}</td>`;
     }).join("");
     return `<tr><td><button class="ghost copy" data-i="${i}" title="نسخ هذه الرحلة">📋</button></td>
-      <td>${esc((g.time || "").slice(5, 16))}</td><td>${esc(g.pickup)}</td><td>${esc(g.dropoff)}</td>${cells}</tr>`;
+      <td>${g.source ? `<span title="${esc(g.source)}">⏰</span> ` : ""}${esc((g.time || "").slice(5, 16))}</td><td>${esc(g.pickup)}</td><td>${esc(g.dropoff)}</td>${cells}</tr>`;
   }).join("") || `<tr><td colspan="${4 + histApps.length}" class="muted">فارغ</td></tr>`;
 }
 
@@ -522,6 +522,109 @@ $("#clearHist").onclick = async () => { if (confirm("مسح كل السجل؟"))
 $("#refreshDevices").onclick = () => { lastPhonesJson = ""; loadDevices().then(() => loadApps(true)); };
 $("#lowest").checked = load("lowest", true);
 $("#lowest").onchange = (e) => save("lowest", e.target.checked);
+
+// ------------------------------------------------------------ scheduled searches
+const DAY_NAMES = ["الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"];
+$("#sDays").innerHTML = DAY_NAMES.map((d, i) => `<label><input type="checkbox" value="${i}" checked>${d}</label>`).join("");
+
+function schedTrips() {
+  return rows.filter((r) => r.pickup.trim() && r.dropoff.trim()).map((r) => ({ pickup: r.pickup.trim(), dropoff: r.dropoff.trim() }));
+}
+function schedKind() { return document.querySelector('input[name="sKind"]:checked').value; }
+function updateSchedForm() {
+  const k = schedKind();
+  document.querySelectorAll("#schedForm .kind-row").forEach((el) => el.classList.toggle("hidden", el.dataset.k !== k));
+  const n = schedTrips().length;
+  const apps = state.apps.filter((a) => state.selApps.has(a.id)).map((a) => a.name);
+  $("#sSummary").textContent = n
+    ? `سيبحث عن ${n} رحلة من جدول «الأماكن» في: ${apps.join("، ") || "—"}${$("#lowest").checked ? "، مع أقل سعر" : ""}.`
+    : "اكتب الأماكن أولاً في جدول «الأماكن» أعلاه، ثم احفظ الجدولة.";
+}
+$("#newSched").onclick = () => {
+  $("#schedForm").classList.toggle("hidden");
+  const d = new Date(Date.now() + 3600e3); d.setSeconds(0, 0);
+  $("#sAt").value = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+  updateSchedForm();
+};
+$("#cancelSched").onclick = () => $("#schedForm").classList.add("hidden");
+document.querySelectorAll('input[name="sKind"]').forEach((r) => (r.onchange = updateSchedForm));
+
+$("#saveSched").onclick = async () => {
+  const body = {
+    name: $("#sName").value.trim(), kind: schedKind(), time: $("#sTime").value, at: $("#sAt").value,
+    every: +$("#sEvery").value, days: [...document.querySelectorAll("#sDays input:checked")].map((x) => +x.value),
+    trips: schedTrips(), apps: state.apps.filter((a) => state.selApps.has(a.id)).map((a) => a.id),
+    mode: document.querySelector('input[name="mode"]:checked').value, lowest: $("#lowest").checked,
+    serials: [...state.selDevices],
+  };
+  try {
+    await api("/api/schedules", { method: "POST", body: JSON.stringify(body) });
+    $("#schedForm").classList.add("hidden"); $("#sName").value = "";
+    toast("✓ حُفظت الجدولة");
+    loadSchedules();
+  } catch (e) { toast("خطأ: " + e.message); }
+};
+
+function when(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso), diff = (d - Date.now()) / 6e4;
+  const t = d.toLocaleString("fr-FR", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  if (diff > 0 && diff < 60) return `${t} (بعد ${Math.round(diff)} دقيقة)`;
+  if (diff >= 60 && diff < 1440) return `${t} (بعد ${Math.round(diff / 60)} ساعة)`;
+  return t;
+}
+
+async function loadSchedules() {
+  let list;
+  try { list = await api("/api/schedules"); } catch { return; }
+  const names = Object.fromEntries(state.apps.map((a) => [a.id, a.name]));
+  $("#schedList").innerHTML = list.length ? list.map((s) => `<div class="sched ${s.enabled ? "" : "off"}">
+      <div class="s-head"><label><input type="checkbox" class="s-on" data-id="${s.id}" ${s.enabled ? "checked" : ""}> <b>${esc(s.name)}</b></label>
+        <span class="muted">${esc(s.summary)}</span></div>
+      <div class="s-info">${s.trips.length} رحلة · ${esc(s.apps.map((a) => names[a] || a).join("، "))}${s.lowest ? " · أقل سعر" : ""}</div>
+      <div class="s-info">التالي: <b>${s.enabled ? when(s.next_run) : "متوقفة"}</b>${s.last_run ? ` · آخر مرة: ${when(s.last_run)} — ${esc(s.last_status)}` : ""}</div>
+      <div class="s-actions"><button class="ghost s-run" data-id="${s.id}">▶ شغّل الآن</button><button class="ghost s-del" data-id="${s.id}">حذف</button></div>
+    </div>`).join("") : '<p class="muted">لا توجد جدولة. اضغط «+ جدولة جديدة».</p>';
+}
+
+$("#schedList").addEventListener("click", async (e) => {
+  const id = e.target.dataset.id;
+  if (!id) return;
+  try {
+    if (e.target.classList.contains("s-run")) {
+      const j = await api(`/api/schedules/${id}/run`, { method: "POST" });
+      toast(j.message); setTimeout(joinRunning, 800);
+    } else if (e.target.classList.contains("s-del")) {
+      if (!confirm("حذف هذه الجدولة؟")) return;
+      await api(`/api/schedules/${id}`, { method: "DELETE" });
+    }
+  } catch (err) { toast("خطأ: " + err.message); }
+  loadSchedules();
+});
+$("#schedList").addEventListener("change", async (e) => {
+  if (!e.target.classList.contains("s-on")) return;
+  try { await api(`/api/schedules/${e.target.dataset.id}`, { method: "POST", body: JSON.stringify({ enabled: e.target.checked }) }); }
+  catch (err) { toast("خطأ: " + err.message); }
+  loadSchedules();
+});
+
+async function loadAutostart() {
+  try {
+    const j = await api("/api/autostart");
+    $("#autoBox").classList.toggle("hidden", !j.available);
+    $("#autostart").checked = j.on;
+  } catch { $("#autoBox").classList.add("hidden"); }
+}
+$("#autostart").onchange = async (e) => {
+  try {
+    const j = await api("/api/autostart", { method: e.target.checked ? "POST" : "DELETE" });
+    e.target.checked = j.on;
+    toast(j.on ? "✓ سيشتغل البرنامج مع Windows" : "لن يشتغل البرنامج مع Windows");
+  } catch (err) { toast("خطأ: " + err.message); }
+};
+
+// keep "next run" fresh and pick up searches started by a schedule
+setInterval(() => { if (!document.hidden) { loadSchedules(); if (!isRunning()) joinRunning(); } }, 30000);
 
 // ------------------------------------------------------------ share link (internet)
 async function loadShare() {
@@ -542,7 +645,7 @@ $("#copyShare").onclick = () => copyText($("#shareLink").value);
 async function joinRunning() {
   try {
     const c = await api("/api/current");
-    if (c.id && !state.job) { state.job = c.id; state.logCount = 0; poll(); }
+    if (c.id && c.id !== state.job) { state.job = c.id; state.logCount = 0; poll(); }
   } catch {}
 }
 
@@ -551,6 +654,8 @@ rows.forEach((r) => { if (r.status === "queued") r.status = "done"; });
 function boot() {
   loadDevices().catch((e) => ($("#err").textContent = e.message)).finally(() => { renderRows(); loadHistory(); joinRunning(); pollPhones(); });
   loadShare();
+  loadSchedules();
+  loadAutostart();
 }
 
 // ------------------------------------------------------------ public site: find the agent on this computer

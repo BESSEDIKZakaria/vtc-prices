@@ -161,3 +161,21 @@ main > *, .card, .tablewrap { min-width: 0; }
 .guide ol { padding-inline-start: 22px; margin: 8px 0; }
 .brands { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .brands button.on { border-color: var(--accent); color: var(--accent); }
+
+/* scheduled searches */
+.sched-form { display: grid; gap: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+.sched-kind { display: flex; gap: 16px; flex-wrap: wrap; }
+.sched-kind input, .days input { width: auto; }
+.kind-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.kind-row input[type=time], .kind-row input[type=datetime-local], .kind-row input[type=number] { width: auto; }
+.days { display: flex; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.days label { display: flex; align-items: center; gap: 3px; }
+#schedList { display: grid; gap: 8px; }
+.sched { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--bg); }
+.sched.off { opacity: .6; }
+.s-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center; }
+.s-head label { display: flex; align-items: center; gap: 6px; }
+.s-head input { width: auto; }
+.s-info { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.s-actions { margin-top: 6px; display: flex; gap: 6px; }
+#autoBox { margin-top: 10px; }
