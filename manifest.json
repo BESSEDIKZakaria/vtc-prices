@@ -1,8 +1,8 @@
 {
- "name": "مقارنة أسعار VTC",
- "short_name": "VTC أسعار",
- "lang": "ar",
- "dir": "rtl",
+ "name": "VTC Price Compare",
+ "short_name": "VTC Prices",
+ "lang": "en",
+ "dir": "ltr",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",

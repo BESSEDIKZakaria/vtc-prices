@@ -2,9 +2,9 @@ const $ = (s) => document.querySelector(s);
 const state = { devices: [], selDevices: new Set(), apps: [], selApps: new Set(), job: null, logCount: 0, timer: null };
 
 const STATUS_AR = {
-  waiting: "في الانتظار", opening: "فتح التطبيق…", typing: "كتابة الأماكن…",
-  "waiting price": "حساب السعر…", "reading price": "قراءة السعر…", "lowest price": "البحث عن أقل سعر…",
-  done: "تم", error: "فشل", queued: "في الانتظار", new: "",
+  waiting: "Waiting", opening: "Opening app…", typing: "Typing places…",
+  "waiting price": "Getting price…", "reading price": "Reading price…", "lowest price": "Finding lowest price…",
+  done: "Done", error: "Failed", queued: "Waiting", new: "",
 };
 
 function load(key, def) { try { return JSON.parse(localStorage.getItem(key)) ?? def; } catch { return def; } }
@@ -25,19 +25,19 @@ async function api(url, opts = {}) {
 
 // ------------------------------------------------------------ phones (setup checklist)
 const GUIDES = {
-  xiaomi: ["الإعدادات ← حول الهاتف ← اضغط 7 مرات على «إصدار HyperOS» أو «إصدار MIUI».",
-           "الإعدادات ← إعدادات إضافية ← خيارات المطور.",
-           "فعّل: «تصحيح أخطاء USB» + «التثبيت عبر USB» + «تصحيح أخطاء USB (إعدادات الأمان)». الأخير يحتاج حساب Mi وشريحة SIM والإنترنت."],
-  samsung: ["الإعدادات ← حول الهاتف ← معلومات البرنامج ← اضغط 7 مرات على «رقم الإصدار».",
-            "الإعدادات ← خيارات المطور ← فعّل «تصحيح أخطاء USB»."],
-  oppo: ["الإعدادات ← حول الجهاز ← الإصدار ← اضغط 7 مرات على «رقم الإصدار».",
-         "الإعدادات ← إعدادات إضافية ← خيارات المطور ← فعّل «تصحيح أخطاء USB» و«تعطيل مراقبة الأذونات»."],
-  huawei: ["الإعدادات ← حول الهاتف ← اضغط 7 مرات على «رقم الإصدار».",
-           "الإعدادات ← النظام والتحديثات ← خيارات المطور ← فعّل «تصحيح أخطاء USB»."],
-  other: ["الإعدادات ← حول الهاتف ← اضغط 7 مرات على «رقم الإصدار» (Build number).",
-          "الإعدادات ← النظام ← خيارات المطور ← فعّل «تصحيح أخطاء USB»."],
+  xiaomi: ["Settings → About phone → tap \"HyperOS version\" or \"MIUI version\" 7 times.",
+           "Settings → Additional settings → Developer options.",
+           "Turn on: \"USB debugging\" + \"Install via USB\" + \"USB debugging (Security settings)\". The last one needs a Mi account, a SIM card and internet."],
+  samsung: ["Settings → About phone → Software information → tap \"Build number\" 7 times.",
+            "Settings → Developer options → turn on \"USB debugging\"."],
+  oppo: ["Settings → About device → Version → tap \"Build number\" 7 times.",
+         "Settings → Additional settings → Developer options → turn on \"USB debugging\" and \"Disable permission monitoring\"."],
+  huawei: ["Settings → About phone → tap \"Build number\" 7 times.",
+           "Settings → System & updates → Developer options → turn on \"USB debugging\"."],
+  other: ["Settings → About phone → tap \"Build number\" 7 times.",
+          "Settings → System → Developer options → turn on \"USB debugging\"."],
 };
-const BRANDS = { xiaomi: "Xiaomi / Redmi / POCO", samsung: "Samsung", oppo: "Oppo / Realme / OnePlus", huawei: "Huawei / Honor", other: "أخرى" };
+const BRANDS = { xiaomi: "Xiaomi / Redmi / POCO", samsung: "Samsung", oppo: "Oppo / Realme / OnePlus", huawei: "Huawei / Honor", other: "Other" };
 let guideBrand = load("guideBrand", "xiaomi");
 let lastPhonesJson = "";
 
@@ -74,11 +74,11 @@ async function autoSetup(phones) {
     if (p.state !== "device" || autoDone.has(p.serial) || isRunning()) continue;
     if (!p.items.some((i) => !i.ok && i.how === "auto")) continue;
     autoDone.add(p.serial);
-    toast(`⚙ إعداد ${p.model} تلقائياً…`);
+    toast(`⚙ Setting up ${p.model}…`);
     try {
       await api(`/api/phones/${encodeURIComponent(p.serial)}/fix`, { method: "POST", body: JSON.stringify({ what: "all" }) });
-      toast(`✓ تم إعداد ${p.model}`);
-    } catch (e) { toast("خطأ: " + e.message); }
+      toast(`✓ ${p.model} is set up`);
+    } catch (e) { toast("Error: " + e.message); }
     pollPhones(true);
   }
 }
@@ -87,36 +87,36 @@ function renderPhones() {
   const box = $("#devices");
   const phones = state.phones || [];
   if (!phones.length) {
-    box.innerHTML = `<div class="guide"><b>لا يوجد هاتف متصل.</b> فعّل «تصحيح أخطاء USB» مرة واحدة في الهاتف (Android لا يسمح بفعل ذلك من الكمبيوتر)، والباقي يتم وحده:
+    box.innerHTML = `<div class="guide"><b>No phone connected.</b> Turn on "USB debugging" once on the phone (Android does not allow doing this from the computer); everything else is done for you:
       <div class="brands">${Object.entries(BRANDS).map(([k, v]) => `<button class="ghost${k === guideBrand ? " on" : ""}" data-brand="${k}">${v}</button>`).join("")}</div>
       <ol>${GUIDES[guideBrand].map((x) => `<li>${esc(x)}</li>`).join("")}
-        <li>وصّل الهاتف بكابل USB (يجب أن يكون كابل بيانات وليس شحن فقط). إذا سألك الهاتف عن وضع USB اختر «نقل الملفات».</li>
-        <li>اضغط «سماح» في رسالة الهاتف، وفعّل «السماح دائماً من هذا الكمبيوتر».</li></ol>
-      <span class="muted"><span class="spin"></span> أنتظر الهاتف… يظهر هنا وحده عند توصيله.</span></div>`;
+        <li>Plug the phone in with a USB cable (a data cable, not charge-only). If the phone asks for a USB mode, choose "File transfer".</li>
+        <li>Tap "Allow" in the message on the phone, and tick "Always allow from this computer".</li></ol>
+      <span class="muted"><span class="spin"></span> Waiting for a phone… it shows here by itself when plugged in.</span></div>`;
     $("#devHint").textContent = "";
     return;
   }
   box.innerHTML = phones.map((p) => {
-    if (p.state === "unauthorized") return `<div class="phone wait"><b>📱 هاتف جديد ينتظر موافقتك</b>
-      <p>انظر إلى شاشة الهاتف واضغط <b>«سماح»</b>، وفعّل «السماح دائماً من هذا الكمبيوتر». إذا لم تظهر الرسالة افصل الكابل وأعد توصيله.</p></div>`;
-    if (p.state !== "device") return `<div class="phone wait"><b>📱 ${esc(p.serial)}</b><p>الهاتف غير مستقر (${esc(p.state)}). افصل الكابل وأعد توصيله.</p></div>`;
+    if (p.state === "unauthorized") return `<div class="phone wait"><b>📱 New phone waiting for your OK</b>
+      <p>Look at the phone screen and tap <b>"Allow"</b>, and tick "Always allow from this computer". If the message does not show, unplug the cable and plug it back.</p></div>`;
+    if (p.state !== "device") return `<div class="phone wait"><b>📱 ${esc(p.serial)}</b><p>Phone not stable (${esc(p.state)}). Unplug the cable and plug it back.</p></div>`;
     const sel = state.selDevices.has(p.serial);
     const missingAuto = p.items.some((i) => !i.ok && i.how === "auto");
     const rows = p.items.map((i) => `<li class="${i.ok ? "ok" : "no"}"><span>${i.ok ? "✓" : "✗"}</span> ${esc(i.title)}
-      ${i.ok ? "" : `${i.how === "auto" ? `<button class="ghost fix" data-s="${esc(p.serial)}" data-w="${i.id}">إصلاح</button>`
-        : i.how === "open" ? `<button class="ghost fix" data-s="${esc(p.serial)}" data-w="${i.id}">افتح الإعداد على الهاتف</button>` : ""}
+      ${i.ok ? "" : `${i.how === "auto" ? `<button class="ghost fix" data-s="${esc(p.serial)}" data-w="${i.id}">Fix</button>`
+        : i.how === "open" ? `<button class="ghost fix" data-s="${esc(p.serial)}" data-w="${i.id}">Open the setting on the phone</button>` : ""}
         <small>${esc(i.hint)}</small>`}</li>`).join("");
     const apps = p.apps.map((a) => a.installed ? `<span class="app ok">${esc(a.name)} ✓</span>`
-      : `<button class="ghost app fix" data-s="${esc(p.serial)}" data-w="store" data-a="${esc(a.package)}" title="يفتح Play Store على الهاتف">${esc(a.name)} ⬇</button>`).join("");
+      : `<button class="ghost app fix" data-s="${esc(p.serial)}" data-w="store" data-a="${esc(a.package)}" title="Opens Play Store on the phone">${esc(a.name)} ⬇</button>`).join("");
     return `<div class="phone ${p.ready ? "ready" : "todo"}">
       <div class="ph-head"><label><input type="checkbox" class="use" data-s="${esc(p.serial)}" ${sel ? "checked" : ""} ${p.ready ? "" : "disabled"}>
         📱 <b>${esc(p.model)}</b> <small>${esc(p.brand)} · Android ${esc(p.android)}</small></label>
-        <span class="badge2 ${p.ready ? "ok" : "no"}">${p.ready ? "جاهز ✓" : "ينقصه خطوات"}</span></div>
-      ${missingAuto ? `<button class="primary fix all" data-s="${esc(p.serial)}" data-w="all">⚙ إعداد تلقائي</button>` : ""}
+        <span class="badge2 ${p.ready ? "ok" : "no"}">${p.ready ? "Ready ✓" : "Steps missing"}</span></div>
+      ${missingAuto ? `<button class="primary fix all" data-s="${esc(p.serial)}" data-w="all">⚙ Auto setup</button>` : ""}
       <ul class="checks">${rows}</ul>
-      <div class="apps-row"><small>التطبيقات:</small> ${apps}</div></div>`;
+      <div class="apps-row"><small>Apps:</small> ${apps}</div></div>`;
   }).join("");
-  $("#devHint").textContent = state.devices.length > 1 ? "عدة هواتف: التطبيقات ستُوزَّع عليها وتعمل في نفس اللحظة." : "";
+  $("#devHint").textContent = state.devices.length > 1 ? "Several phones: the apps are spread over them and run at the same time." : "";
 }
 
 $("#devices").addEventListener("click", async (e) => {
@@ -128,8 +128,8 @@ $("#devices").addEventListener("click", async (e) => {
   try {
     const j = await api(`/api/phones/${encodeURIComponent(b.dataset.s)}/fix`, { method: "POST",
       body: JSON.stringify({ what: b.dataset.w, arg: b.dataset.a || "" }) });
-    toast(j.message || "تم");
-  } catch (err) { toast("خطأ: " + err.message); }
+    toast(j.message || "Done");
+  } catch (err) { toast("Error: " + err.message); }
   b.textContent = old; b.disabled = false;
   pollPhones(true);
 });
@@ -171,7 +171,7 @@ function renderApps() {
     const el = document.createElement("div");
     el.className = "chip" + (state.selApps.has(a.id) ? " on" : "") + (anyDev && !inst ? " off" : "");
     el.innerHTML = `<span class="dot" style="background:${esc(a.color)}"></span>${esc(a.name)}
-      <small>${!anyDev ? "" : inst ? "مثبت" : "غير مثبت"}</small>${a.custom ? '<span class="x" title="حذف">✕</span>' : ""}`;
+      <small>${!anyDev ? "" : inst ? "installed" : "not installed"}</small>${a.custom ? '<span class="x" title="Remove">✕</span>' : ""}`;
     el.onclick = async (e) => {
       if (e.target.classList.contains("x")) {
         await api(`/api/apps/custom/${encodeURIComponent(a.id)}`, { method: "DELETE" });
@@ -192,7 +192,7 @@ $("#addCustomBtn").onclick = async () => {
   if (box.classList.contains("hidden")) return;
   const serial = [...state.selDevices][0];
   const sel = $("#pkgSelect");
-  if (!serial) { sel.innerHTML = "<option>وصّل هاتفاً أولاً</option>"; return; }
+  if (!serial) { sel.innerHTML = "<option>Plug in a phone first</option>"; return; }
   sel.innerHTML = "<option>…</option>";
   const pk = await api(`/api/packages?serial=${encodeURIComponent(serial)}`);
   sel.innerHTML = pk.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
@@ -225,37 +225,39 @@ function rowAppNames() {
   return [...names];
 }
 
-function cellHtml(r, res, best, progress) {
+function cellHtml(r, res, best, progress, app) {
   if (res && res.min != null) {
-    const inter = res.prices.some((p) => (p.option || "").includes("بين الولايات"));
-    const low = res.lowest != null ? `<span class="low">أدنى: ${fmt(res.lowest)}</span>` : "";
+    const inter = res.prices.some((p) => isInter(p));
+    const low = res.lowest != null ? `<span class="low">Lowest: ${fmt(res.lowest)}</span>` : "";
     return `<td class="cell${res.min === best ? " best" : ""}" title="${esc(res.prices.map((p) => `${p.option || "-"}: ${p.raw}`).join("\n"))}">
-      <b>${fmt(res.min)} ${esc(res.currency)}</b>${low}${inter ? '<span class="st">بين الولايات</span>' : ""}</td>`;
+      <b>${fmt(res.min)} ${esc(res.currency)}</b>${low}${inter ? '<span class="st">intercity</span>' : ""}</td>`;
   }
-  if (res) return `<td class="cell"><span class="err" title="${esc(res.error || "")}">فشل</span><span class="st">${esc((res.error || "").slice(0, 40))}</span></td>`;
+  if (res) return `<td class="cell"><span class="err" title="${esc(res.error || "")}">Failed</span><span class="st">${esc((res.error || "").slice(0, 40))}</span></td>`;
   if (r.status === "queued") {
     const st = progress || "waiting";
-    return `<td class="cell"><span class="st"><span class="spin"></span> ${esc(STATUS_AR[st] || st)}</span></td>`;
+    const old = r.prev && r.prev[app] && r.prev[app].min != null ? `<b class="prev" title="last round">${fmt(r.prev[app].min)}</b>` : "";
+    return `<td class="cell">${old}<span class="st"><span class="spin"></span> ${esc(STATUS_AR[st] || st)}</span></td>`;
   }
   return '<td class="cell"></td>';
 }
 
 function renderRows(progress = {}) {
   const apps = rowAppNames();
-  $("#trips thead").innerHTML = `<tr><th></th><th>الانطلاق</th><th>الوصول</th>${apps.map((a) => `<th>${esc(a)}</th>`).join("")}<th></th></tr>`;
+  const done = searchedRows().map(latest);
+  $("#trips thead").innerHTML = `<tr><th></th><th>Pickup</th><th>Dropoff</th>${apps.map((a) => `<th>${colHead(a, done)}</th>`).join("")}<th></th></tr>`;
   const appIdByName = Object.fromEntries(state.apps.map((a) => [a.name, a.id]));
   $("#trips tbody").innerHTML = rows.map((r, i) => {
     const ok = apps.map((a) => r.results[a]).filter((x) => x && x.min != null);
     const best = ok.length > 1 ? Math.min(...ok.map((x) => x.min)) : null;
     const locked = r.status !== "new";
-    const cells = apps.map((a) => cellHtml(r, r.results[a], best, progress[`${r.job}:${r.tripId}:${appIdByName[a]}`])
+    const cells = apps.map((a) => cellHtml(r, r.results[a], best, progress[`${r.job}:${r.tripId}:${appIdByName[a]}`], a)
       .replace('<td class="cell', `<td data-app="${esc(a)}" class="cell`)).join("");
     return `<tr class="${r.status}" data-i="${i}">
       <td class="num">${i + 1}</td>
-      <td><input data-f="pickup" value="${esc(r.pickup)}" placeholder="مثال: Bab Ezzouar, Alger" ${locked ? "readonly" : ""}></td>
-      <td><input data-f="dropoff" value="${esc(r.dropoff)}" placeholder="مثال: Hydra, Alger" ${locked ? "readonly" : ""}></td>
+      <td><input data-f="pickup" value="${esc(r.pickup)}" placeholder="e.g. Bab Ezzouar, Alger" ${locked ? "readonly" : ""}></td>
+      <td><input data-f="dropoff" value="${esc(r.dropoff)}" placeholder="e.g. Hydra, Alger" ${locked ? "readonly" : ""}></td>
       ${cells}
-      <td>${r.status === "done" ? `<button class="x copy" title="نسخ">📋</button>` : ""}<button class="x del" title="حذف">✕</button></td></tr>`;
+      <td>${r.status === "done" ? `<button class="x copy" title="Copy">📋</button>` : ""}<button class="x del" title="Remove">✕</button></td></tr>`;
   }).join("");
   updateStartButton();
 }
@@ -274,10 +276,13 @@ $("#trips").addEventListener("keydown", (e) => {
   addRow();
 });
 $("#trips").addEventListener("click", (e) => {
+  const cc = e.target.closest("button.colcopy");
+  if (cc) return copyColumn(searchedRows().map(latest), cc.dataset.app, cc.dataset.kind);
   const tr = e.target.closest("tr");
   if (!tr || tr.dataset.i == null) return;
   const r = rows[+tr.dataset.i];
   if (e.target.classList.contains("del")) {
+    if (state.repeat.on) api("/api/repeat/remove", { method: "POST", body: JSON.stringify({ key: r.key }) }).then((x) => { state.repeat = x; renderRepeat(); });
     rows.splice(+tr.dataset.i, 1);
     if (!rows.length) rows.push({ key: newKey(), pickup: "", dropoff: "", status: "new", results: {} });
     saveRows(); renderRows();
@@ -313,7 +318,7 @@ $("#trips").addEventListener("paste", (e) => {
   }
   saveRows(); renderRows();
   $("#err").textContent = "";
-  toast(`تمت إضافة ${items.length} مكان`);
+  toast(`${items.length} places added`);
 });
 
 function toast(msg) {
@@ -335,12 +340,14 @@ $("#pasteAdd").onclick = () => {
   const items = parsePlaces($("#batchText").value);
   rows = rows.filter((r) => r.status !== "new" || r.pickup.trim() || r.dropoff.trim());
   items.forEach((p) => rows.push({ key: newKey(), pickup: p[0], dropoff: p[1] || "", status: "new", results: {} }));
-  if (items.some((p) => p.length < 2)) toast("أكمل خانة الوصول (أو الصق عمود الوصول في أول خانة وصول)");
+  if (items.some((p) => p.length < 2)) toast("Fill in the dropoff (or paste the dropoff column into the first dropoff cell)");
   $("#batchText").value = "";
   $("#pasteBox").classList.add("hidden");
   saveRows(); renderRows();
 };
 $("#clearDone").onclick = () => {
+  if (state.repeat.on) rows.filter((r) => r.status === "done").forEach((r) =>
+    api("/api/repeat/remove", { method: "POST", body: JSON.stringify({ key: r.key }) }).then((x) => { state.repeat = x; renderRepeat(); }));
   rows = rows.filter((r) => r.status !== "done");
   if (!rows.length) rows.push({ key: newKey(), pickup: "", dropoff: "", status: "new", results: {} });
   saveRows(); renderRows();
@@ -354,10 +361,14 @@ function updateStartButton() {
   const b = $("#start");
   if (isRunning()) {
     b.disabled = n === 0;
-    b.textContent = n ? `إضافة ${n} للبحث الجاري` : "جاري البحث…";
+    b.textContent = n ? `Add ${n} to the running search` : "Searching…";
+  } else if (state.repeat && state.repeat.on) {
+    b.disabled = n === 0;
+    b.textContent = n ? `Add ${n} to the repeat` : "Repeating…";
   } else {
     b.disabled = false;
-    b.textContent = n > 1 ? `ابدأ البحث (${n} رحلات)` : "ابدأ البحث";
+    const rep = $("#repeatOn").checked ? ` · every ${$("#repeatEvery").value} min` : "";
+    b.textContent = (n > 1 ? `Start search (${n} trips)` : "Start search") + rep;
   }
   $("#stop").classList.toggle("hidden", !isRunning());
 }
@@ -366,9 +377,19 @@ function updateStartButton() {
 $("#start").onclick = async () => {
   $("#err").textContent = "";
   const todo = pendingRows();
-  if (!todo.length) return ($("#err").textContent = "اكتب مكان الانطلاق ومكان الوصول.");
-  const payload = todo.map((r) => ({ key: r.key, pickup: r.pickup.trim(), dropoff: r.dropoff.trim() }));
+  const trip = (r) => ({ key: r.key, pickup: r.pickup.trim(), dropoff: r.dropoff.trim() });
+  const payload = todo.map(trip);
   try {
+    if (state.repeat.on) { // repeating: new places join this round (if it is still running) and every next round
+      if (!todo.length) return;
+      const j = await api("/api/repeat/trips", { method: "POST", body: JSON.stringify({ trips: payload }) });
+      if (j.job) attach(j.trips, j.job);
+      else { todo.forEach((r) => { r.status = "queued"; r.job = null; }); saveRows(); renderRows(); }
+      state.repeat = await api("/api/repeat"); renderRepeat();
+      return toast(`${todo.length} place(s) added to the repeat`);
+    }
+    if (!isRunning() && $("#repeatOn").checked) return startRepeat(rows.filter((r) => r.pickup.trim() && r.dropoff.trim()).map(trip));
+    if (!todo.length) return ($("#err").textContent = "Enter a pickup and a dropoff.");
     if (isRunning()) {
       try {
         const j = await api(`/api/jobs/${state.job}/trips`, { method: "POST", body: JSON.stringify({ trips: payload }) });
@@ -376,16 +397,16 @@ $("#start").onclick = async () => {
         return;
       } catch (e) { if (!/finished/.test(e.message)) throw e; } // search just ended: start a new one
     }
-    if (!state.selDevices.size) return ($("#err").textContent = "لا يوجد هاتف مختار.");
+    if (!state.selDevices.size) return ($("#err").textContent = "No phone selected.");
     const apps = state.apps.filter((a) => state.selApps.has(a.id)).map((a) => a.id);
-    if (!apps.length) return ($("#err").textContent = "اختر تطبيقاً واحداً على الأقل.");
+    if (!apps.length) return ($("#err").textContent = "Choose at least one app.");
     const mode = document.querySelector('input[name="mode"]:checked').value;
     const j = await api("/api/jobs", { method: "POST", body: JSON.stringify({
       trips: payload, apps, mode, serials: [...state.selDevices], lowest: $("#lowest").checked }) });
     if (j.joined) { // the phone was busy: our places were queued in the running search
       if (state.job !== j.id) { state.job = j.id; state.logCount = 0; }
       attach(j.trips, j.id);
-      toast("الهاتف مشغول: أُضيفت أماكنك إلى البحث الجاري");
+      toast("The phone is busy: your places were added to the running search");
       poll();
       return;
     }
@@ -395,6 +416,21 @@ $("#start").onclick = async () => {
     poll();
   } catch (e) { $("#err").textContent = e.message; }
 };
+async function startRepeat(trips) {
+  if (!trips.length) return ($("#err").textContent = "Enter a pickup and a dropoff.");
+  if (!state.selDevices.size) return ($("#err").textContent = "No phone selected.");
+  const apps = state.apps.filter((a) => state.selApps.has(a.id)).map((a) => a.id);
+  if (!apps.length) return ($("#err").textContent = "Choose at least one app.");
+  const every = Math.max(1, +$("#repeatEvery").value || 5);
+  state.repeat = await api("/api/repeat", { method: "POST", body: JSON.stringify({
+    trips, apps, every, mode: document.querySelector('input[name="mode"]:checked').value,
+    serials: [...state.selDevices], lowest: $("#lowest").checked }) });
+  state.lastJob = { status: "running", results: [] };
+  followRound(state.repeat);
+  if (!state.repeat.job) state.lastJob = null; // phone busy with another search: the first round starts after it
+  renderRepeat(); updateStartButton();
+  toast(`🔁 Searching every ${every} min`);
+}
 $("#stop").onclick = () => state.job && api(`/api/jobs/${state.job}/stop`, { method: "POST" });
 
 function attach(trips, jobId) {
@@ -430,7 +466,7 @@ async function poll() {
   const progress = {};
   for (const [k, v] of Object.entries(j.progress)) progress[`${j.id}:${k}`] = v;
   saveRows(); renderRows(progress);
-  $("#elapsed").textContent = `${j.elapsed} ث` + (j.status === "running" ? "" : j.status === "done" ? " — انتهى" : ` — ${j.status}`);
+  $("#elapsed").textContent = `${j.elapsed} s` + (j.status === "running" ? "" : j.status === "done" ? " — finished" : ` — ${j.status}`);
   if (newResult) loadHistory();
   if (j.status === "running") state.timer = setTimeout(poll, 900);
   else { updateStartButton(); loadHistory(); }
@@ -439,18 +475,50 @@ async function poll() {
 // ------------------------------------------------------------ copy helpers
 function priceText(r) {
   if (!r || r.min == null) return "";
-  const intercity = r.prices.some((p) => (p.option || "").includes("بين الولايات"));
-  return `${fmt(r.min)} ${r.currency}${r.lowest != null ? ` (أدنى ${fmt(r.lowest)})` : ""}${intercity ? " (بين الولايات)" : ""}`;
+  const intercity = r.prices.some((p) => isInter(p));
+  return `${fmt(r.min)} ${r.currency}${r.lowest != null ? ` (lowest ${fmt(r.lowest)})` : ""}${intercity ? " (intercity)" : ""}`;
 }
 
-async function copyText(text) {
+async function copyText(text, msg = "Copied ✓") {
   try { await navigator.clipboard.writeText(text); }
   catch {
     const t = document.createElement("textarea");
     t.value = text; document.body.appendChild(t); t.select();
     document.execCommand("copy"); t.remove();
   }
-  toast("تم النسخ ✓");
+  toast(msg);
+}
+
+// ---- copy for Excel: one price per line (= one per cell); a trip without a price gives an empty cell, so rows stay aligned
+function isInter(p) { return /intercity|بين الولايات/.test(p.option || ""); }
+// newest price of each app: this round's, else the last round's (still shown faded)
+function latest(r) { return { ...(r.prev || {}), ...r.results }; }
+function searchedRows() { return rows.filter((r) => r.status !== "new"); }
+function plainNum(v) { return v == null ? "" : String(Math.round(v * 100) / 100); } // 1530, not "1 530": Excel reads it as a number
+function cellValue(byApp, app, kind) {
+  const r = byApp[app];
+  return r && r.min != null ? plainNum(kind === "low" ? r.lowest : r.min) : "";
+}
+function hasLowest(list, app) { return list.some((b) => b[app] && b[app].lowest != null); }
+function colHead(app, list) {
+  const n = list.filter((b) => b[app] && b[app].min != null).length;
+  if (!n) return esc(app);
+  return `${esc(app)} <button class="colcopy" data-app="${esc(app)}" data-kind="price" title="Copy ${esc(app)} prices (one per cell)">📋</button>${
+    hasLowest(list, app) ? `<button class="colcopy" data-app="${esc(app)}" data-kind="low" title="Copy ${esc(app)} lowest prices">📋 lowest</button>` : ""}`;
+}
+function copyColumn(list, app, kind) {
+  const vals = list.map((b) => cellValue(b, app, kind));
+  const n = vals.filter(Boolean).length;
+  if (!n) return toast("No prices yet");
+  copyText(vals.join("\n"), `✓ ${n} ${app}${kind === "low" ? " lowest" : ""} prices copied: in Excel click a cell and press Ctrl+V`);
+}
+// all apps side by side (a column per app, plus "lowest" columns), only numbers
+function copyGrid(list, apps) {
+  apps = apps.filter((a) => list.some((b) => b[a] && b[a].min != null));
+  if (!apps.length) return toast("No prices yet");
+  const cols = apps.flatMap((a) => (hasLowest(list, a) ? [[a, "price"], [a, "low"]] : [[a, "price"]]));
+  const text = list.map((b) => cols.map(([a, k]) => cellValue(b, a, k)).join("\t")).join("\n");
+  copyText(text, `✓ Copied (${cols.map(([a, k]) => (k === "low" ? `${a} lowest` : a)).join(", ")}): in Excel click a cell and press Ctrl+V`);
 }
 
 function groupTrips(results) {
@@ -467,12 +535,12 @@ function groupTrips(results) {
 
 function tripLine(g, apps) {
   const parts = apps.filter((a) => g.byApp[a] && g.byApp[a].min != null).map((a) => `${a}: ${priceText(g.byApp[a])}`);
-  return `${g.pickup} ← ${g.dropoff} | ${parts.join(" | ") || "لا يوجد سعر"}`;
+  return `${g.pickup} → ${g.dropoff} | ${parts.join(" | ") || "no price"}`;
 }
 
 function tripsToTSV(groups, apps) {
   const lowApps = apps.filter((a) => groups.some((g) => g.byApp[a] && g.byApp[a].lowest != null));
-  const head = ["الوقت", "الانطلاق", "الوصول", ...apps.flatMap((a) => (lowApps.includes(a) ? [a, `${a} أدنى`] : [a])), "الأرخص"].join("\t");
+  const head = ["Time", "Pickup", "Dropoff", ...apps.flatMap((a) => (lowApps.includes(a) ? [a, `${a} lowest`] : [a])), "Cheapest"].join("\t");
   const rowsTxt = groups.map((g) => {
     const vals = apps.flatMap((a) => {
       const r = g.byApp[a];
@@ -494,8 +562,9 @@ async function loadHistory() {
   histGroups = groupTrips(h);
   histApps = [...new Set(h.map((r) => r.app_name))];
   const color = Object.fromEntries(state.apps.map((a) => [a.name, a.color]));
-  $("#hist thead").innerHTML = `<tr><th></th><th>الوقت</th><th>الانطلاق</th><th>الوصول</th>${histApps
-    .map((a) => `<th><span class="dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${esc(color[a] || "#888")}"></span> ${esc(a)}</th>`)
+  const list = histGroups.map((g) => g.byApp);
+  $("#hist thead").innerHTML = `<tr><th></th><th>Time</th><th>Pickup</th><th>Dropoff</th>${histApps
+    .map((a) => `<th><span class="dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${esc(color[a] || "#888")}"></span> ${colHead(a, list)}</th>`)
     .join("")}</tr>`;
   $("#hist tbody").innerHTML = histGroups.map((g, i) => {
     const ok = histApps.filter((a) => g.byApp[a] && g.byApp[a].min != null);
@@ -503,128 +572,90 @@ async function loadHistory() {
     const cells = histApps.map((a) => {
       const r = g.byApp[a];
       if (!r) return "<td></td>";
-      if (r.min == null) return `<td><span class="err" title="${esc(r.error || "")}">فشل</span></td>`;
-      const inter = r.prices.some((p) => (p.option || "").includes("بين الولايات"));
+      if (r.min == null) return `<td><span class="err" title="${esc(r.error || "")}">Failed</span></td>`;
+      const inter = r.prices.some((p) => isInter(p));
       return `<td class="price${r.min === best ? " best" : ""}">${fmt(r.min)} ${esc(r.currency)}${
-        r.lowest != null ? `<span class="low">أدنى: ${fmt(r.lowest)}</span>` : ""}${inter ? "<small>بين الولايات</small>" : ""}</td>`;
+        r.lowest != null ? `<span class="low">Lowest: ${fmt(r.lowest)}</span>` : ""}${inter ? "<small>intercity</small>" : ""}</td>`;
     }).join("");
-    return `<tr><td><button class="ghost copy" data-i="${i}" title="نسخ هذه الرحلة">📋</button></td>
-      <td>${g.source ? `<span title="${esc(g.source)}">⏰</span> ` : ""}${esc((g.time || "").slice(5, 16))}</td><td>${esc(g.pickup)}</td><td>${esc(g.dropoff)}</td>${cells}</tr>`;
-  }).join("") || `<tr><td colspan="${4 + histApps.length}" class="muted">فارغ</td></tr>`;
+    return `<tr><td><button class="ghost copy" data-i="${i}" title="Copy this trip">📋</button></td>
+      <td>${g.source ? `<span title="${esc(g.source)}">${/repeat/.test(g.source) ? "🔁" : "⏰"}</span> ` : ""}${esc((g.time || "").slice(5, 16))}</td><td>${esc(g.pickup)}</td><td>${esc(g.dropoff)}</td>${cells}</tr>`;
+  }).join("") || `<tr><td colspan="${4 + histApps.length}" class="muted">Empty</td></tr>`;
 }
 
 $("#hist").addEventListener("click", (e) => {
+  const cc = e.target.closest("button.colcopy");
+  if (cc) return copyColumn(histGroups.map((g) => g.byApp), cc.dataset.app, cc.dataset.kind);
   const b = e.target.closest("button.copy");
   if (b) copyText(tripLine(histGroups[+b.dataset.i], histApps));
 });
 $("#copyAll").onclick = () => histGroups.length && copyText(tripsToTSV(histGroups, histApps));
-$("#clearHist").onclick = async () => { if (confirm("مسح كل السجل؟")) { await api("/api/history", { method: "DELETE" }); loadHistory(); } };
+$("#copyHistPrices").onclick = () => copyGrid(histGroups.map((g) => g.byApp), histApps);
+$("#copyPrices").onclick = () => copyGrid(searchedRows().map(latest), rowAppNames());
+$("#clearHist").onclick = async () => { if (confirm("Clear the whole history?")) { await api("/api/history", { method: "DELETE" }); loadHistory(); } };
 $("#refreshDevices").onclick = () => { lastPhonesJson = ""; loadDevices().then(() => loadApps(true)); };
 $("#lowest").checked = load("lowest", true);
 $("#lowest").onchange = (e) => save("lowest", e.target.checked);
 
-// ------------------------------------------------------------ scheduled searches
-const DAY_NAMES = ["الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"];
-$("#sDays").innerHTML = DAY_NAMES.map((d, i) => `<label><input type="checkbox" value="${i}" checked>${d}</label>`).join("");
+// ------------------------------------------------------------ repeat every N minutes
+// the program on the PC runs the rounds (even with the page closed); the page only shows them
+state.repeat = { on: false };
+$("#repeatOn").checked = load("repeatOn", false);
+$("#repeatEvery").value = load("repeatEvery", 5);
+$("#repeatOn").onchange = (e) => { save("repeatOn", e.target.checked); updateStartButton(); };
+$("#repeatEvery").onchange = (e) => { save("repeatEvery", Math.max(1, +e.target.value || 5)); updateStartButton(); };
 
-function schedTrips() {
-  return rows.filter((r) => r.pickup.trim() && r.dropoff.trim()).map((r) => ({ pickup: r.pickup.trim(), dropoff: r.dropoff.trim() }));
+function clock(iso) { return iso ? new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—"; }
+function renderRepeat() {
+  const r = state.repeat;
+  $("#repeatBar").classList.toggle("hidden", !r.on);
+  if (!r.on) return;
+  let next = "";
+  if (isRunning()) next = "searching now…";
+  else if (r.next_run) {
+    const s = Math.max(0, Math.round((new Date(r.next_run) - Date.now()) / 1000));
+    next = s ? `next round at ${clock(r.next_run)} (in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")})` : "next round starting…";
+  }
+  $("#repeatText").textContent = `🔁 Repeating every ${r.every} min · ${r.trips.length} trip(s) · round ${r.round} · ${next}${
+    /Error/.test(r.last_status || "") ? ` · ${r.last_status}` : ""}`;
 }
-function schedKind() { return document.querySelector('input[name="sKind"]:checked').value; }
-function updateSchedForm() {
-  const k = schedKind();
-  document.querySelectorAll("#schedForm .kind-row").forEach((el) => el.classList.toggle("hidden", el.dataset.k !== k));
-  const n = schedTrips().length;
-  const apps = state.apps.filter((a) => state.selApps.has(a.id)).map((a) => a.name);
-  $("#sSummary").textContent = n
-    ? `سيبحث عن ${n} رحلة من جدول «الأماكن» في: ${apps.join("، ") || "—"}${$("#lowest").checked ? "، مع أقل سعر" : ""}.`
-    : "اكتب الأماكن أولاً في جدول «الأماكن» أعلاه، ثم احفظ الجدولة.";
+
+// a new round started: its rows wait for new prices, the old prices stay visible (faded) until then
+function followRound(r) {
+  if (!r.on || !r.job || r.job === state.job) return;
+  const keys = (r.trips || []).map((t) => t.key);
+  // opened on another device: show the repeated places here too
+  const missing = (r.trips || []).filter((t) => !rows.some((x) => x.key === t.key));
+  if (missing.length) {
+    rows = rows.filter((x) => x.status !== "new" || x.pickup.trim() || x.dropoff.trim());
+    missing.forEach((t) => rows.push({ key: t.key, pickup: t.pickup, dropoff: t.dropoff, status: "new", results: {} }));
+  }
+  for (const row of rows) {
+    const i = keys.indexOf(row.key);
+    if (i < 0) continue;
+    if (Object.keys(row.results || {}).length) row.prev = row.results;
+    row.results = {}; row.status = "queued"; row.job = r.job; row.tripId = i;
+  }
+  state.job = r.job; state.logCount = 0;
+  $("#log").textContent = "";
+  saveRows(); renderRows(); poll();
 }
-$("#newSched").onclick = () => {
-  $("#schedForm").classList.toggle("hidden");
-  const d = new Date(Date.now() + 3600e3); d.setSeconds(0, 0);
-  $("#sAt").value = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
-  updateSchedForm();
+
+async function loadRepeat() {
+  try { state.repeat = await api("/api/repeat"); } catch { return; }
+  $("#repeatOn").checked = state.repeat.on || $("#repeatOn").checked;
+  if (state.repeat.on) { $("#repeatEvery").value = state.repeat.every; followRound(state.repeat); }
+  renderRepeat(); updateStartButton();
+}
+setInterval(() => { if (!document.hidden) { if (state.repeat.on) loadRepeat(); else if (!isRunning()) joinRunning(); } }, 3000);
+setInterval(renderRepeat, 1000);
+
+$("#repeatStop").onclick = async () => {
+  const now = isRunning() && confirm("Stop the current round too?\n\nOK = stop now · Cancel = let this round finish");
+  state.repeat = await api("/api/repeat/stop", { method: "POST", body: JSON.stringify({ now }) });
+  $("#repeatOn").checked = false; save("repeatOn", false);
+  renderRepeat(); updateStartButton();
+  toast("Repeating stopped");
 };
-$("#cancelSched").onclick = () => $("#schedForm").classList.add("hidden");
-document.querySelectorAll('input[name="sKind"]').forEach((r) => (r.onchange = updateSchedForm));
-
-$("#saveSched").onclick = async () => {
-  const body = {
-    name: $("#sName").value.trim(), kind: schedKind(), time: $("#sTime").value, at: $("#sAt").value,
-    every: +$("#sEvery").value, days: [...document.querySelectorAll("#sDays input:checked")].map((x) => +x.value),
-    trips: schedTrips(), apps: state.apps.filter((a) => state.selApps.has(a.id)).map((a) => a.id),
-    mode: document.querySelector('input[name="mode"]:checked').value, lowest: $("#lowest").checked,
-    serials: [...state.selDevices],
-  };
-  try {
-    await api("/api/schedules", { method: "POST", body: JSON.stringify(body) });
-    $("#schedForm").classList.add("hidden"); $("#sName").value = "";
-    toast("✓ حُفظت الجدولة");
-    loadSchedules();
-  } catch (e) { toast("خطأ: " + e.message); }
-};
-
-function when(iso) {
-  if (!iso) return "—";
-  const d = new Date(iso), diff = (d - Date.now()) / 6e4;
-  const t = d.toLocaleString("fr-FR", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-  if (diff > 0 && diff < 60) return `${t} (بعد ${Math.round(diff)} دقيقة)`;
-  if (diff >= 60 && diff < 1440) return `${t} (بعد ${Math.round(diff / 60)} ساعة)`;
-  return t;
-}
-
-async function loadSchedules() {
-  let list;
-  try { list = await api("/api/schedules"); } catch { return; }
-  const names = Object.fromEntries(state.apps.map((a) => [a.id, a.name]));
-  $("#schedList").innerHTML = list.length ? list.map((s) => `<div class="sched ${s.enabled ? "" : "off"}">
-      <div class="s-head"><label><input type="checkbox" class="s-on" data-id="${s.id}" ${s.enabled ? "checked" : ""}> <b>${esc(s.name)}</b></label>
-        <span class="muted">${esc(s.summary)}</span></div>
-      <div class="s-info">${s.trips.length} رحلة · ${esc(s.apps.map((a) => names[a] || a).join("، "))}${s.lowest ? " · أقل سعر" : ""}</div>
-      <div class="s-info">التالي: <b>${s.enabled ? when(s.next_run) : "متوقفة"}</b>${s.last_run ? ` · آخر مرة: ${when(s.last_run)} — ${esc(s.last_status)}` : ""}</div>
-      <div class="s-actions"><button class="ghost s-run" data-id="${s.id}">▶ شغّل الآن</button><button class="ghost s-del" data-id="${s.id}">حذف</button></div>
-    </div>`).join("") : '<p class="muted">لا توجد جدولة. اضغط «+ جدولة جديدة».</p>';
-}
-
-$("#schedList").addEventListener("click", async (e) => {
-  const id = e.target.dataset.id;
-  if (!id) return;
-  try {
-    if (e.target.classList.contains("s-run")) {
-      const j = await api(`/api/schedules/${id}/run`, { method: "POST" });
-      toast(j.message); setTimeout(joinRunning, 800);
-    } else if (e.target.classList.contains("s-del")) {
-      if (!confirm("حذف هذه الجدولة؟")) return;
-      await api(`/api/schedules/${id}`, { method: "DELETE" });
-    }
-  } catch (err) { toast("خطأ: " + err.message); }
-  loadSchedules();
-});
-$("#schedList").addEventListener("change", async (e) => {
-  if (!e.target.classList.contains("s-on")) return;
-  try { await api(`/api/schedules/${e.target.dataset.id}`, { method: "POST", body: JSON.stringify({ enabled: e.target.checked }) }); }
-  catch (err) { toast("خطأ: " + err.message); }
-  loadSchedules();
-});
-
-async function loadAutostart() {
-  try {
-    const j = await api("/api/autostart");
-    $("#autoBox").classList.toggle("hidden", !j.available);
-    $("#autostart").checked = j.on;
-  } catch { $("#autoBox").classList.add("hidden"); }
-}
-$("#autostart").onchange = async (e) => {
-  try {
-    const j = await api("/api/autostart", { method: e.target.checked ? "POST" : "DELETE" });
-    e.target.checked = j.on;
-    toast(j.on ? "✓ سيشتغل البرنامج مع Windows" : "لن يشتغل البرنامج مع Windows");
-  } catch (err) { toast("خطأ: " + err.message); }
-};
-
-// keep "next run" fresh and pick up searches started by a schedule
-setInterval(() => { if (!document.hidden) { loadSchedules(); if (!isRunning()) joinRunning(); } }, 30000);
 
 // ------------------------------------------------------------ share link (internet)
 async function loadShare() {
@@ -636,7 +667,7 @@ async function loadShare() {
     $("#shareLink").value = j.public;
   } else if (j.online) {
     box.classList.remove("hidden");
-    $("#shareLink").value = "جاري تجهيز الرابط…";
+    $("#shareLink").value = "Preparing the link…";
     setTimeout(loadShare, 3000);
   }
 }
@@ -654,8 +685,7 @@ rows.forEach((r) => { if (r.status === "queued") r.status = "done"; });
 function boot() {
   loadDevices().catch((e) => ($("#err").textContent = e.message)).finally(() => { renderRows(); loadHistory(); joinRunning(); pollPhones(); });
   loadShare();
-  loadSchedules();
-  loadAutostart();
+  loadRepeat();
 }
 
 // ------------------------------------------------------------ public site: find the agent on this computer

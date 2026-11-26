@@ -1,125 +1,111 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="vtc-mode" content="site">
-<title>مقارنة أسعار VTC</title>
+<title>VTC Price Compare</title>
 <meta name="theme-color" content="#0a7cff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="VTC أسعار">
+<meta name="apple-mobile-web-app-title" content="VTC Prices">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=1795716019">
+<link rel="stylesheet" href="style.css?v=1795723578">
 </head>
 <body>
 <header>
-  <h1>مقارنة أسعار VTC</h1>
-  <span id="demo" class="badge hidden">وضع تجريبي (هاتف وهمي)</span>
+  <h1>VTC Price Compare</h1>
+  <span id="demo" class="badge hidden">Demo mode (fake phone)</span>
 </header>
 <section id="setup" class="setup hidden">
-  <h2>شغّل برنامج VTC على حاسوبك</h2>
-  <p>هذا الموقع يستعمل <b>حاسوبك وهاتفك أنت</b>: كل صديق يبحث بهاتفه، وأسعاره وسجله تبقى على حاسوبه.</p>
+  <h2>Run the VTC program on your computer</h2>
+  <p>This site uses <b>your own computer and phone</b>: each friend searches with their own phone, and their prices and history stay on their own computer.</p>
   <ol>
-    <li><a class="btn primary" id="dl" href="VTC-Agent.zip" download>⬇ تحميل البرنامج (مجاني)</a></li>
-    <li>فك الضغط عن الملف، ثم اضغط مرتين على <b>start.bat</b>. في أول مرة يثبّت Python تلقائياً، وقد يستغرق ذلك بضع دقائق.</li>
-    <li>في هاتف <b>Android</b>: الإعدادات ← حول الهاتف ← اضغط 7 مرات على «رقم الإصدار»، ثم في «خيارات المطور» فعّل <b>تصحيح أخطاء USB</b>.
-      في <b>Xiaomi</b> فعّل أيضاً «تصحيح أخطاء USB (إعدادات الأمان)» و«التثبيت عبر USB».</li>
-    <li>وصّل الهاتف بالكابل واقبل رسالة السماح في الهاتف.</li>
-    <li>إذا سألك المتصفح «السماح بالوصول إلى الأجهزة على الشبكة المحلية» اضغط <b>سماح</b>.</li>
+    <li><a class="btn primary" id="dl" href="VTC-Agent.zip" download>⬇ Download the program (free)</a></li>
+    <li>Unzip the file, then double-click <b>start.bat</b>. The first time it installs Python by itself, which can take a few minutes.</li>
+    <li>On the <b>Android</b> phone: Settings → About phone → tap "Build number" 7 times, then in "Developer options" turn on <b>USB debugging</b>.
+      On <b>Xiaomi</b> also turn on "USB debugging (Security settings)" and "Install via USB".</li>
+    <li>Plug the phone in with the cable and accept the "Allow" message on the phone.</li>
+    <li>If the browser asks "Allow access to devices on your local network", click <b>Allow</b>.</li>
   </ol>
-  <p class="muted"><span class="spin"></span> أبحث عن البرنامج على حاسوبك… تفتح الصفحة وحدها عندما يشتغل.</p>
-  <p id="iosNote" class="hidden note">📱 على <b>iPhone</b>: شغّل <b>start_online.bat</b> على حاسوبك، ثم افتح «رابط المشاركة» الذي يظهر من الـ iPhone، واضغط مشاركة ← «إضافة إلى الشاشة الرئيسية» ليصبح مثل تطبيق.</p>
+  <p class="muted"><span class="spin"></span> Looking for the program on your computer… the page opens by itself when it is running.</p>
+  <p id="iosNote" class="hidden note">📱 On <b>iPhone</b>: run <b>start_online.bat</b> on your computer, open the "share link" it shows from the iPhone, then tap Share → "Add to Home Screen" to use it like an app.</p>
 </section>
 <div id="share" class="share hidden">
-  <span>🔗 رابط الموقع من أي مكان:</span>
+  <span>🔗 Link to this site from anywhere:</span>
   <input id="shareLink" readonly onclick="this.select()">
-  <button id="copyShare">نسخ الرابط</button>
+  <button id="copyShare">Copy link</button>
 </div>
 
 <main>
   <section class="card">
-    <div class="head"><h2>١. الهواتف</h2><button class="ghost" id="refreshDevices">تحديث</button></div>
+    <div class="head"><h2>1. Phones</h2><button class="ghost" id="refreshDevices">Refresh</button></div>
     <div id="devices" class="chips"></div>
     <p class="hint" id="devHint"></p>
   </section>
 
   <section class="card">
-    <div class="head"><h2>٢. التطبيقات</h2><button class="ghost" id="addCustomBtn">+ تطبيق آخر</button></div>
+    <div class="head"><h2>2. Apps</h2><button class="ghost" id="addCustomBtn">+ Other app</button></div>
     <div id="apps" class="chips"></div>
     <div id="customBox" class="hidden custom">
       <select id="pkgSelect"></select>
-      <input id="pkgName" placeholder="اسم التطبيق">
-      <button id="addCustom">إضافة</button>
+      <input id="pkgName" placeholder="App name">
+      <button id="addCustom">Add</button>
     </div>
   </section>
 
   <section class="card">
-    <div class="head"><h2>٣. الأماكن</h2>
+    <div class="head"><h2>3. Places</h2>
       <div>
-        <button class="ghost" id="pasteBtn">لصق قائمة</button>
-        <button class="ghost" id="clearDone">حذف المنتهية</button>
+        <button class="ghost" id="copyPrices" title="Copy only the prices: in Excel select the first cell and paste, each price goes in its own cell">📋 Copy prices</button>
+        <button class="ghost" id="pasteBtn">Paste a list</button>
+        <button class="ghost" id="clearDone">Remove finished</button>
       </div>
     </div>
     <div id="pasteBox" class="hidden paste">
-      <textarea id="batchText" rows="5" placeholder="الصق هنا من Excel (عمودان) أو سطر لكل رحلة:  الانطلاق | الوصول&#10;Bab Ezzouar, Alger | Hydra, Alger&#10;Kouba, Alger | Aéroport Houari Boumediene"></textarea>
-      <button id="pasteAdd">إضافة هذه الأماكن</button>
+      <textarea id="batchText" rows="5" placeholder="Paste here from Excel (2 columns) or one trip per line:  pickup | dropoff&#10;Bab Ezzouar, Alger | Hydra, Alger&#10;Kouba, Alger | Aéroport Houari Boumediene"></textarea>
+      <button id="pasteAdd">Add these places</button>
     </div>
     <div class="tablewrap"><table id="trips"><thead></thead><tbody></tbody></table></div>
-    <button class="ghost addrow" id="addRow">+ إضافة رحلة</button>
+    <button class="ghost addrow" id="addRow">+ Add trip</button>
     <div class="row">
       <div class="mode">
-        <label><input type="radio" name="mode" value="fast" checked> سريع (كل التطبيقات معاً)</label>
-        <label><input type="radio" name="mode" value="safe"> آمن (تطبيق بعد تطبيق)</label>
-        <label><input type="checkbox" id="lowest" checked> أقل سعر ممكن (inDrive, Heetch…)</label>
+        <label><input type="radio" name="mode" value="fast" checked> Fast (all apps together)</label>
+        <label><input type="radio" name="mode" value="safe"> Safe (one app after another)</label>
+        <label><input type="checkbox" id="lowest" checked> Lowest possible price (inDrive, Heetch…)</label>
+        <label class="repeat"><input type="checkbox" id="repeatOn"> 🔁 Repeat every <input type="number" id="repeatEvery" min="1" step="1" value="5"> minutes</label>
       </div>
       <div class="actions">
         <span id="elapsed" class="muted"></span>
-        <button id="start" class="primary">ابدأ البحث</button>
-        <button id="stop" class="danger hidden">إيقاف</button>
+        <button id="start" class="primary">Start search</button>
+        <button id="stop" class="danger hidden">Stop</button>
       </div>
     </div>
+    <div id="repeatBar" class="repeat-bar hidden"><span id="repeatText"></span><button class="danger" id="repeatStop">Stop repeating</button></div>
     <p id="err" class="err"></p>
-    <p class="hint">للصق عدة أماكن مرة واحدة: انسخها (من Excel أو أي قائمة) والصقها في أي خانة من الجدول. عمودان = انطلاق ووصول، عمود واحد = يملأ تلك الخانة نزولاً.<br>يمكنك إضافة أماكن جديدة أثناء البحث: اكتبها ثم اضغط «إضافة للبحث الجاري». كل رحلة يظهر سعرها في سطرها فور انتهائها.</p>
-    <details><summary>السجل المباشر</summary><pre id="log"></pre></details>
-  </section>
-
-  <section class="card" id="schedCard">
-    <div class="head"><h2>⏰ البحث المجدول</h2><button class="ghost" id="newSched">+ جدولة جديدة</button></div>
-    <div id="schedForm" class="hidden sched-form">
-      <input id="sName" placeholder="اسم الجدولة (مثال: أسعار الصباح)">
-      <div class="sched-kind">
-        <label><input type="radio" name="sKind" value="daily" checked> كل يوم</label>
-        <label><input type="radio" name="sKind" value="once"> مرة واحدة</label>
-        <label><input type="radio" name="sKind" value="interval"> كل مدة</label>
-      </div>
-      <div data-k="daily" class="kind-row">على الساعة <input type="time" id="sTime" value="08:00">
-        <span class="days" id="sDays"></span></div>
-      <div data-k="once" class="kind-row hidden">في <input type="datetime-local" id="sAt"></div>
-      <div data-k="interval" class="kind-row hidden">كل <input type="number" id="sEvery" min="10" step="5" value="60"> دقيقة (10 على الأقل)</div>
-      <p class="hint" id="sSummary"></p>
-      <div class="actions"><button class="primary" id="saveSched">حفظ الجدولة</button><button class="ghost" id="cancelSched">إلغاء</button></div>
-    </div>
-    <div id="schedList"></div>
-    <label class="toggle hidden" id="autoBox"><input type="checkbox" id="autostart"> شغّل البرنامج تلقائياً مع Windows، حتى تعمل الجدولة بعد إعادة تشغيل الكمبيوتر</label>
-    <p class="hint">الجدولة يقوم بها البرنامج على هذا الكمبيوتر حتى لو أغلقت الصفحة. يجب أن يبقى الكمبيوتر شغالاً والهاتف موصولاً.</p>
+    <p class="hint">To add many places at once: copy them (from Excel or any list) and paste into any cell of the table. 2 columns = pickup and dropoff, 1 column = fills that column downwards.<br>
+      To copy prices to Excel: click 📋 at the top of an app's column (that app's prices, one under the other) or "📋 Copy prices" (all apps), then in Excel click the first cell and press Ctrl+V. Each price goes in its own cell.<br>
+      🔁 Repeat: tick it, choose the minutes (e.g. 4, 5 or 10) and click "Start". The program searches the same places in all the chosen apps again every N minutes and the new prices replace the old ones in the table (each round is also saved in the history). It keeps going even if you close the page, until you click "Stop repeating".<br>
+      You can add places during a search: type them, then click "Add to the running search". Each trip's price shows in its row as soon as it is done.</p>
+    <details><summary>Live log</summary><pre id="log"></pre></details>
   </section>
 
   <section class="card">
-    <div class="head"><h2>سجل الأسعار</h2>
+    <div class="head"><h2>Price history</h2>
       <div>
-        <button class="ghost" id="copyAll">📋 نسخ الكل (للصق في Excel)</button>
-        <a class="ghost btn" href="/api/history.csv">تحميل CSV</a>
-        <button class="ghost" id="clearHist">مسح</button>
+        <button class="ghost" id="copyHistPrices" title="Only the prices, one column per app">📋 Copy prices</button>
+        <button class="ghost" id="copyAll">📋 Copy all (with places)</button>
+        <a class="ghost btn" href="/api/history.csv">Download CSV</a>
+        <button class="ghost" id="clearHist">Clear</button>
       </div>
     </div>
-    <p class="hint">كل سعر يُحفظ هنا فور ظهوره. اضغط 📋 بجانب أي رحلة لنسخها.</p>
+    <p class="hint">Every price is saved here as soon as it appears (🔁 = from a repeat round). Click 📋 at the top of a column to copy that app's prices, one per cell, or 📋 next to a trip to copy it.</p>
     <div class="tablewrap"><table id="hist"><thead></thead><tbody></tbody></table></div>
-    <div id="toast" class="toast hidden">تم النسخ ✓</div>
+    <div id="toast" class="toast hidden">Copied ✓</div>
   </section>
 </main>
-<script src="app.js?v=1795716019"></script>
+<script src="app.js?v=1795723578"></script>
 </body>
 </html>
