@@ -421,7 +421,7 @@ async function startRepeat(trips) {
   if (!state.selDevices.size) return ($("#err").textContent = "No phone selected.");
   const apps = state.apps.filter((a) => state.selApps.has(a.id)).map((a) => a.id);
   if (!apps.length) return ($("#err").textContent = "Choose at least one app.");
-  const every = Math.max(1, +$("#repeatEvery").value || 5);
+  const every = Math.max(3, +$("#repeatEvery").value || 5);
   state.repeat = await api("/api/repeat", { method: "POST", body: JSON.stringify({
     trips, apps, every, mode: document.querySelector('input[name="mode"]:checked').value,
     serials: [...state.selDevices], lowest: $("#lowest").checked }) });
@@ -602,7 +602,7 @@ state.repeat = { on: false };
 $("#repeatOn").checked = load("repeatOn", false);
 $("#repeatEvery").value = load("repeatEvery", 5);
 $("#repeatOn").onchange = (e) => { save("repeatOn", e.target.checked); updateStartButton(); };
-$("#repeatEvery").onchange = (e) => { save("repeatEvery", Math.max(1, +e.target.value || 5)); updateStartButton(); };
+$("#repeatEvery").onchange = (e) => { e.target.value = Math.max(3, +e.target.value || 5); save("repeatEvery", +e.target.value); updateStartButton(); };
 
 function clock(iso) { return iso ? new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—"; }
 function renderRepeat() {

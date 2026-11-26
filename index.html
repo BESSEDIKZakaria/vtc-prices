@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=1795723578">
+<link rel="stylesheet" href="style.css?v=1795724239">
 </head>
 <body>
 <header>
@@ -75,7 +75,7 @@
         <label><input type="radio" name="mode" value="fast" checked> Fast (all apps together)</label>
         <label><input type="radio" name="mode" value="safe"> Safe (one app after another)</label>
         <label><input type="checkbox" id="lowest" checked> Lowest possible price (inDrive, Heetch…)</label>
-        <label class="repeat"><input type="checkbox" id="repeatOn"> 🔁 Repeat every <input type="number" id="repeatEvery" min="1" step="1" value="5"> minutes</label>
+        <label class="repeat"><input type="checkbox" id="repeatOn"> 🔁 Repeat every <input type="number" id="repeatEvery" min="3" step="1" value="5"> minutes</label>
       </div>
       <div class="actions">
         <span id="elapsed" class="muted"></span>
@@ -87,7 +87,7 @@
     <p id="err" class="err"></p>
     <p class="hint">To add many places at once: copy them (from Excel or any list) and paste into any cell of the table. 2 columns = pickup and dropoff, 1 column = fills that column downwards.<br>
       To copy prices to Excel: click 📋 at the top of an app's column (that app's prices, one under the other) or "📋 Copy prices" (all apps), then in Excel click the first cell and press Ctrl+V. Each price goes in its own cell.<br>
-      🔁 Repeat: tick it, choose the minutes (e.g. 4, 5 or 10) and click "Start". The program searches the same places in all the chosen apps again every N minutes and the new prices replace the old ones in the table (each round is also saved in the history). It keeps going even if you close the page, until you click "Stop repeating".<br>
+      🔁 Repeat: tick it, choose the minutes (3 minutes at least, e.g. 3, 4, 5 or 10) and click "Start". The program searches the same places in all the chosen apps again every N minutes and the new prices replace the old ones in the table (each round is also saved in the history). It keeps going even if you close the page, until you click "Stop repeating".<br>
       You can add places during a search: type them, then click "Add to the running search". Each trip's price shows in its row as soon as it is done.</p>
     <details><summary>Live log</summary><pre id="log"></pre></details>
   </section>
@@ -106,6 +106,6 @@
     <div id="toast" class="toast hidden">Copied ✓</div>
   </section>
 </main>
-<script src="app.js?v=1795723578"></script>
+<script src="app.js?v=1795724239"></script>
 </body>
 </html>
