@@ -466,8 +466,9 @@ function boot() {
 // ------------------------------------------------------------ public site: find the agent on this computer
 async function findAgent() {
   try {
+    // long timeout: the browser may be showing "allow access to local network" and waits for the user
     const ctl = new AbortController();
-    setTimeout(() => ctl.abort(), 1500);
+    setTimeout(() => ctl.abort(), 15000);
     const r = await fetch(API + "/api/ping", { signal: ctl.signal });
     const j = await r.json();
     return j.agent === "vtc" ? j : null;
@@ -486,7 +487,7 @@ async function waitAgent() {
   }
   $("#setup").classList.remove("hidden");
   $("main").classList.add("hidden");
-  setTimeout(waitAgent, 3000);
+  setTimeout(waitAgent, 2000);
 }
 
 if (SITE) {
