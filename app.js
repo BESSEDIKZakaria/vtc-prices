@@ -235,6 +235,8 @@ function cellHtml(r, res, best, progress, app) {
   if (res) return `<td class="cell"><span class="err" title="${esc(res.error || "")}">Failed</span><span class="st">${esc((res.error || "").slice(0, 40))}</span></td>`;
   if (r.status === "queued") {
     const st = progress || "waiting";
+    if (!progress && r.due && r.due > Date.now() / 1000 + state.clockSkew)
+      return `<td class="cell"><span class="st">⏱ starts ${clock(r.due)}</span></td>`;
     const old = r.prev && r.prev[app] && r.prev[app].min != null ? `<b class="prev" title="last round">${fmt(r.prev[app].min)}</b>` : "";
     return `<td class="cell">${old}<span class="st"><span class="spin"></span> ${esc(STATUS_AR[st] || st)}</span></td>`;
   }
@@ -282,7 +284,6 @@ $("#trips").addEventListener("click", (e) => {
   if (!tr || tr.dataset.i == null) return;
   const r = rows[+tr.dataset.i];
   if (e.target.classList.contains("del")) {
-    if (state.repeat.on) api("/api/repeat/remove", { method: "POST", body: JSON.stringify({ key: r.key }) }).then((x) => { state.repeat = x; renderRepeat(); });
     rows.splice(+tr.dataset.i, 1);
     if (!rows.length) rows.push({ key: newKey(), pickup: "", dropoff: "", status: "new", results: {} });
     saveRows(); renderRows();
@@ -346,8 +347,6 @@ $("#pasteAdd").onclick = () => {
   saveRows(); renderRows();
 };
 $("#clearDone").onclick = () => {
-  if (state.repeat.on) rows.filter((r) => r.status === "done").forEach((r) =>
-    api("/api/repeat/remove", { method: "POST", body: JSON.stringify({ key: r.key }) }).then((x) => { state.repeat = x; renderRepeat(); }));
   rows = rows.filter((r) => r.status !== "done");
   if (!rows.length) rows.push({ key: newKey(), pickup: "", dropoff: "", status: "new", results: {} });
   saveRows(); renderRows();
@@ -362,13 +361,10 @@ function updateStartButton() {
   if (isRunning()) {
     b.disabled = n === 0;
     b.textContent = n ? `Add ${n} to the running search` : "Searching…";
-  } else if (state.repeat && state.repeat.on) {
-    b.disabled = n === 0;
-    b.textContent = n ? `Add ${n} to the repeat` : "Repeating…";
   } else {
     b.disabled = false;
-    const rep = $("#repeatOn").checked ? ` · every ${$("#repeatEvery").value} min` : "";
-    b.textContent = (n > 1 ? `Start search (${n} trips)` : "Start search") + rep;
+    const gap = gapMinutes() && n > 1 ? ` · 1 every ${gapMinutes()} min` : "";
+    b.textContent = (n > 1 ? `Start search (${n} trips)` : "Start search") + gap;
   }
   $("#stop").classList.toggle("hidden", !isRunning());
 }
@@ -380,15 +376,6 @@ $("#start").onclick = async () => {
   const trip = (r) => ({ key: r.key, pickup: r.pickup.trim(), dropoff: r.dropoff.trim() });
   const payload = todo.map(trip);
   try {
-    if (state.repeat.on) { // repeating: new places join this round (if it is still running) and every next round
-      if (!todo.length) return;
-      const j = await api("/api/repeat/trips", { method: "POST", body: JSON.stringify({ trips: payload }) });
-      if (j.job) attach(j.trips, j.job);
-      else { todo.forEach((r) => { r.status = "queued"; r.job = null; }); saveRows(); renderRows(); }
-      state.repeat = await api("/api/repeat"); renderRepeat();
-      return toast(`${todo.length} place(s) added to the repeat`);
-    }
-    if (!isRunning() && $("#repeatOn").checked) return startRepeat(rows.filter((r) => r.pickup.trim() && r.dropoff.trim()).map(trip));
     if (!todo.length) return ($("#err").textContent = "Enter a pickup and a dropoff.");
     if (isRunning()) {
       try {
@@ -402,7 +389,7 @@ $("#start").onclick = async () => {
     if (!apps.length) return ($("#err").textContent = "Choose at least one app.");
     const mode = document.querySelector('input[name="mode"]:checked').value;
     const j = await api("/api/jobs", { method: "POST", body: JSON.stringify({
-      trips: payload, apps, mode, serials: [...state.selDevices], lowest: $("#lowest").checked }) });
+      trips: payload, apps, mode, serials: [...state.selDevices], lowest: $("#lowest").checked, gap: gapMinutes() }) });
     if (j.joined) { // the phone was busy: our places were queued in the running search
       if (state.job !== j.id) { state.job = j.id; state.logCount = 0; }
       attach(j.trips, j.id);
@@ -416,21 +403,6 @@ $("#start").onclick = async () => {
     poll();
   } catch (e) { $("#err").textContent = e.message; }
 };
-async function startRepeat(trips) {
-  if (!trips.length) return ($("#err").textContent = "Enter a pickup and a dropoff.");
-  if (!state.selDevices.size) return ($("#err").textContent = "No phone selected.");
-  const apps = state.apps.filter((a) => state.selApps.has(a.id)).map((a) => a.id);
-  if (!apps.length) return ($("#err").textContent = "Choose at least one app.");
-  const every = Math.max(3, +$("#repeatEvery").value || 5);
-  state.repeat = await api("/api/repeat", { method: "POST", body: JSON.stringify({
-    trips, apps, every, mode: document.querySelector('input[name="mode"]:checked').value,
-    serials: [...state.selDevices], lowest: $("#lowest").checked }) });
-  state.lastJob = { status: "running", results: [] };
-  followRound(state.repeat);
-  if (!state.repeat.job) state.lastJob = null; // phone busy with another search: the first round starts after it
-  renderRepeat(); updateStartButton();
-  toast(`🔁 Searching every ${every} min`);
-}
 $("#stop").onclick = () => state.job && api(`/api/jobs/${state.job}/stop`, { method: "POST" });
 
 function attach(trips, jobId) {
@@ -457,6 +429,11 @@ async function poll() {
   for (const res of j.results) {
     const r = rows.find((x) => x.key === res.key && x.job === j.id) || rows.find((x) => x.job === j.id && x.tripId === res.trip_id);
     if (r) r.results[res.app_name] = res;
+  }
+  if (j.now) state.clockSkew = j.now - Date.now() / 1000;
+  for (const t of j.trips || []) {
+    const r = rows.find((x) => x.job === j.id && (x.key === t.key || x.tripId === t.id));
+    if (r) r.due = t.due || null;
   }
   for (const r of rows) {
     if (r.job !== j.id || r.status !== "queued") continue;
@@ -596,66 +573,33 @@ $("#refreshDevices").onclick = () => { lastPhonesJson = ""; loadDevices().then((
 $("#lowest").checked = load("lowest", true);
 $("#lowest").onchange = (e) => save("lowest", e.target.checked);
 
-// ------------------------------------------------------------ repeat every N minutes
-// the program on the PC runs the rounds (even with the page closed); the page only shows them
-state.repeat = { on: false };
-$("#repeatOn").checked = load("repeatOn", false);
-$("#repeatEvery").value = load("repeatEvery", 5);
-$("#repeatOn").onchange = (e) => { save("repeatOn", e.target.checked); updateStartButton(); };
-$("#repeatEvery").onchange = (e) => { e.target.value = Math.max(3, +e.target.value || 5); save("repeatEvery", +e.target.value); updateStartButton(); };
+// ------------------------------------------------------------ spacing: one trip every N minutes
+$("#gapOn").checked = load("gapOn", false);
+$("#gapEvery").value = load("gapEvery", 5);
+$("#gapOn").onchange = (e) => { save("gapOn", e.target.checked); updateStartButton(); };
+$("#gapEvery").onchange = (e) => { e.target.value = Math.max(3, +e.target.value || 5); save("gapEvery", +e.target.value); updateStartButton(); };
+function gapMinutes() { return $("#gapOn").checked ? Math.max(3, +$("#gapEvery").value || 5) : 0; }
+function clock(t) { return new Date(t * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }); }
 
-function clock(iso) { return iso ? new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—"; }
-function renderRepeat() {
-  const r = state.repeat;
-  $("#repeatBar").classList.toggle("hidden", !r.on);
-  if (!r.on) return;
-  let next = "";
-  if (isRunning()) next = "searching now…";
-  else if (r.next_run) {
-    const s = Math.max(0, Math.round((new Date(r.next_run) - Date.now()) / 1000));
-    next = s ? `next round at ${clock(r.next_run)} (in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")})` : "next round starting…";
-  }
-  $("#repeatText").textContent = `🔁 Repeating every ${r.every} min · ${r.trips.length} trip(s) · round ${r.round} · ${next}${
-    /Error/.test(r.last_status || "") ? ` · ${r.last_status}` : ""}`;
+// the server clock may differ from this device: keep the offset
+state.clockSkew = 0;
+function renderGap() {
+  const j = state.lastJob;
+  const show = !!(j && j.status === "running" && j.gap);
+  $("#gapBar").classList.toggle("hidden", !show);
+  if (!show) return;
+  const now = Date.now() / 1000 + state.clockSkew;
+  const next = (j.trips || []).find((t) => t.due && t.due > now);
+  const waiting = (j.trips || []).filter((t) => t.due && t.due > now).length;
+  let txt = `⏱ One trip every ${j.gap} min`;
+  if (next) {
+    const s = Math.round(next.due - now);
+    txt += ` · next: ${next.pickup} → ${next.dropoff} at ${clock(next.due)} (in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}) · ${waiting} trip(s) waiting`;
+  } else txt += " · last trip running";
+  $("#gapText").textContent = txt;
 }
-
-// a new round started: its rows wait for new prices, the old prices stay visible (faded) until then
-function followRound(r) {
-  if (!r.on || !r.job || r.job === state.job) return;
-  const keys = (r.trips || []).map((t) => t.key);
-  // opened on another device: show the repeated places here too
-  const missing = (r.trips || []).filter((t) => !rows.some((x) => x.key === t.key));
-  if (missing.length) {
-    rows = rows.filter((x) => x.status !== "new" || x.pickup.trim() || x.dropoff.trim());
-    missing.forEach((t) => rows.push({ key: t.key, pickup: t.pickup, dropoff: t.dropoff, status: "new", results: {} }));
-  }
-  for (const row of rows) {
-    const i = keys.indexOf(row.key);
-    if (i < 0) continue;
-    if (Object.keys(row.results || {}).length) row.prev = row.results;
-    row.results = {}; row.status = "queued"; row.job = r.job; row.tripId = i;
-  }
-  state.job = r.job; state.logCount = 0;
-  $("#log").textContent = "";
-  saveRows(); renderRows(); poll();
-}
-
-async function loadRepeat() {
-  try { state.repeat = await api("/api/repeat"); } catch { return; }
-  $("#repeatOn").checked = state.repeat.on || $("#repeatOn").checked;
-  if (state.repeat.on) { $("#repeatEvery").value = state.repeat.every; followRound(state.repeat); }
-  renderRepeat(); updateStartButton();
-}
-setInterval(() => { if (!document.hidden) { if (state.repeat.on) loadRepeat(); else if (!isRunning()) joinRunning(); } }, 3000);
-setInterval(renderRepeat, 1000);
-
-$("#repeatStop").onclick = async () => {
-  const now = isRunning() && confirm("Stop the current round too?\n\nOK = stop now · Cancel = let this round finish");
-  state.repeat = await api("/api/repeat/stop", { method: "POST", body: JSON.stringify({ now }) });
-  $("#repeatOn").checked = false; save("repeatOn", false);
-  renderRepeat(); updateStartButton();
-  toast("Repeating stopped");
-};
+setInterval(renderGap, 1000);
+setInterval(() => { if (!isRunning() && !document.hidden) joinRunning(); }, 5000);
 
 // ------------------------------------------------------------ share link (internet)
 async function loadShare() {
@@ -685,7 +629,6 @@ rows.forEach((r) => { if (r.status === "queued") r.status = "done"; });
 function boot() {
   loadDevices().catch((e) => ($("#err").textContent = e.message)).finally(() => { renderRows(); loadHistory(); joinRunning(); pollPhones(); });
   loadShare();
-  loadRepeat();
 }
 
 // ------------------------------------------------------------ public site: find the agent on this computer
