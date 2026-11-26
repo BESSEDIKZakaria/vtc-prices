@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="vtc-mode" content="site">
+<title>مقارنة أسعار VTC</title>
+<meta name="theme-color" content="#0a7cff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="VTC أسعار">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css?v=1795712763">
+</head>
+<body>
+<header>
+  <h1>مقارنة أسعار VTC</h1>
+  <span id="demo" class="badge hidden">وضع تجريبي (هاتف وهمي)</span>
+</header>
+<section id="setup" class="setup hidden">
+  <h2>شغّل برنامج VTC على حاسوبك</h2>
+  <p>هذا الموقع يستعمل <b>حاسوبك وهاتفك أنت</b>: كل صديق يبحث بهاتفه، وأسعاره وسجله تبقى على حاسوبه.</p>
+  <ol>
+    <li><a class="btn primary" id="dl" href="VTC-Agent.zip" download>⬇ تحميل البرنامج (مجاني)</a></li>
+    <li>فك الضغط عن الملف، ثم اضغط مرتين على <b>start.bat</b>. في أول مرة يثبّت Python تلقائياً، وقد يستغرق ذلك بضع دقائق.</li>
+    <li>في هاتف <b>Android</b>: الإعدادات ← حول الهاتف ← اضغط 7 مرات على «رقم الإصدار»، ثم في «خيارات المطور» فعّل <b>تصحيح أخطاء USB</b>.
+      في <b>Xiaomi</b> فعّل أيضاً «تصحيح أخطاء USB (إعدادات الأمان)» و«التثبيت عبر USB».</li>
+    <li>وصّل الهاتف بالكابل واقبل رسالة السماح في الهاتف.</li>
+    <li>إذا سألك المتصفح «السماح بالوصول إلى الأجهزة على الشبكة المحلية» اضغط <b>سماح</b>.</li>
+  </ol>
+  <p class="muted"><span class="spin"></span> أبحث عن البرنامج على حاسوبك… تفتح الصفحة وحدها عندما يشتغل.</p>
+  <p id="iosNote" class="hidden note">📱 على <b>iPhone</b>: شغّل <b>start_online.bat</b> على حاسوبك، ثم افتح «رابط المشاركة» الذي يظهر من الـ iPhone، واضغط مشاركة ← «إضافة إلى الشاشة الرئيسية» ليصبح مثل تطبيق.</p>
+</section>
+<div id="share" class="share hidden">
+  <span>🔗 رابط الموقع من أي مكان:</span>
+  <input id="shareLink" readonly onclick="this.select()">
+  <button id="copyShare">نسخ الرابط</button>
+</div>
+
+<main>
+  <section class="card">
+    <div class="head"><h2>١. الهواتف</h2><button class="ghost" id="refreshDevices">تحديث</button></div>
+    <div id="devices" class="chips"></div>
+    <p class="hint" id="devHint"></p>
+  </section>
+
+  <section class="card">
+    <div class="head"><h2>٢. التطبيقات</h2><button class="ghost" id="addCustomBtn">+ تطبيق آخر</button></div>
+    <div id="apps" class="chips"></div>
+    <div id="customBox" class="hidden custom">
+      <select id="pkgSelect"></select>
+      <input id="pkgName" placeholder="اسم التطبيق">
+      <button id="addCustom">إضافة</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="head"><h2>٣. الأماكن</h2>
+      <div>
+        <button class="ghost" id="pasteBtn">لصق قائمة</button>
+        <button class="ghost" id="clearDone">حذف المنتهية</button>
+      </div>
+    </div>
+    <div id="pasteBox" class="hidden paste">
+      <textarea id="batchText" rows="5" placeholder="الصق هنا من Excel (عمودان) أو سطر لكل رحلة:  الانطلاق | الوصول&#10;Bab Ezzouar, Alger | Hydra, Alger&#10;Kouba, Alger | Aéroport Houari Boumediene"></textarea>
+      <button id="pasteAdd">إضافة هذه الأماكن</button>
+    </div>
+    <div class="tablewrap"><table id="trips"><thead></thead><tbody></tbody></table></div>
+    <button class="ghost addrow" id="addRow">+ إضافة رحلة</button>
+    <div class="row">
+      <div class="mode">
+        <label><input type="radio" name="mode" value="fast" checked> سريع (كل التطبيقات معاً)</label>
+        <label><input type="radio" name="mode" value="safe"> آمن (تطبيق بعد تطبيق)</label>
+        <label><input type="checkbox" id="lowest" checked> أقل سعر ممكن (inDrive, Heetch…)</label>
+      </div>
+      <div class="actions">
+        <span id="elapsed" class="muted"></span>
+        <button id="start" class="primary">ابدأ البحث</button>
+        <button id="stop" class="danger hidden">إيقاف</button>
+      </div>
+    </div>
+    <p id="err" class="err"></p>
+    <p class="hint">للصق عدة أماكن مرة واحدة: انسخها (من Excel أو أي قائمة) والصقها في أي خانة من الجدول. عمودان = انطلاق ووصول، عمود واحد = يملأ تلك الخانة نزولاً.<br>يمكنك إضافة أماكن جديدة أثناء البحث: اكتبها ثم اضغط «إضافة للبحث الجاري». كل رحلة يظهر سعرها في سطرها فور انتهائها.</p>
+    <details><summary>السجل المباشر</summary><pre id="log"></pre></details>
+  </section>
+
+  <section class="card">
+    <div class="head"><h2>سجل الأسعار</h2>
+      <div>
+        <button class="ghost" id="copyAll">📋 نسخ الكل (للصق في Excel)</button>
+        <a class="ghost btn" href="/api/history.csv">تحميل CSV</a>
+        <button class="ghost" id="clearHist">مسح</button>
+      </div>
+    </div>
+    <p class="hint">كل سعر يُحفظ هنا فور ظهوره. اضغط 📋 بجانب أي رحلة لنسخها.</p>
+    <div class="tablewrap"><table id="hist"><thead></thead><tbody></tbody></table></div>
+    <div id="toast" class="toast hidden">تم النسخ ✓</div>
+  </section>
+</main>
+<script src="app.js?v=1795712763"></script>
+</body>
+</html>
