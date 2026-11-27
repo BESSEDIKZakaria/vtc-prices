@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=1795724549">
+<link rel="stylesheet" href="style.css?v=1795806827">
 </head>
 <body>
 <header>
@@ -92,6 +92,23 @@
     <details><summary>Live log</summary><pre id="log"></pre></details>
   </section>
 
+  <section class="card" id="xlCard">
+    <div class="head"><h2>📗 Write prices to Excel</h2>
+      <label class="toggle"><input type="checkbox" id="xlOn"> On</label></div>
+    <div class="xl-grid">
+      <label>Excel file<span class="xl-file"><input id="xlPath" placeholder="C:\Users\...\prices.xlsx"><button class="ghost" id="xlBrowse">Choose…</button></span></label>
+      <label>Sheet<select id="xlSheet"></select></label>
+      <label>Pickup column<input id="xlPick" placeholder="auto (A)" maxlength="3"></label>
+      <label>Dropoff column<input id="xlDrop" placeholder="auto (B)" maxlength="3"></label>
+      <label>Header row<input id="xlHead" type="number" min="1" value="1"></label>
+      <label class="toggle"><input type="checkbox" id="xlLow" checked> Also write the lowest price</label>
+    </div>
+    <div class="actions"><button class="primary" id="xlSave">Save</button><button class="ghost" id="xlLoad">⬆ Load the places from this sheet</button></div>
+    <p class="hint" id="xlStatus"></p>
+    <p class="hint">Each price is written as soon as it is found, on the row of its pickup and dropoff, in the column named after the app ("Heetch", "Heetch lowest"…). Missing columns are added in the header row, and a trip that is not in the sheet is added under the last row.
+      If the file is open in Excel you see the cells fill in live; if it is closed, the file is updated directly.</p>
+  </section>
+
   <section class="card">
     <div class="head"><h2>Price history</h2>
       <div>
@@ -106,6 +123,6 @@
     <div id="toast" class="toast hidden">Copied ✓</div>
   </section>
 </main>
-<script src="app.js?v=1795724549"></script>
+<script src="app.js?v=1795806827"></script>
 </body>
 </html>

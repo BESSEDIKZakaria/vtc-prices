@@ -601,6 +601,78 @@ function renderGap() {
 setInterval(renderGap, 1000);
 setInterval(() => { if (!isRunning() && !document.hidden) joinRunning(); }, 5000);
 
+// ------------------------------------------------------------ Excel: every price written into the user's sheet
+let xlInfo = {};
+function xlForm() {
+  return { on: $("#xlOn").checked, path: $("#xlPath").value.trim(), sheet: $("#xlSheet").value,
+    pickup_col: $("#xlPick").value.trim(), dropoff_col: $("#xlDrop").value.trim(),
+    header_row: +$("#xlHead").value || 1, lowest: $("#xlLow").checked };
+}
+function xlSheets(list, pick) {
+  $("#xlSheet").innerHTML = (list || []).map((n) => `<option ${n === pick ? "selected" : ""}>${esc(n)}</option>`).join("");
+}
+function xlStatusText(i) {
+  const el = $("#xlStatus");
+  el.className = "hint " + (i.error ? "bad" : i.on ? "ok" : "");
+  if (!i.available) return (el.textContent = "Excel writing is not installed: restart start.bat (it installs what is missing).");
+  if (i.error) return (el.textContent = "⚠ " + i.error);
+  if (i.waiting && i.on) { el.className = "hint bad"; return (el.textContent = "⏳ " + i.waiting); }
+  if (!i.on) return (el.textContent = "Off. Choose the file and the sheet, tick On, then Save.");
+  el.textContent = `✓ On: ${i.path.split("\\").pop()} › ${i.sheet}` +
+    (i.written ? ` · ${i.written} price(s) written${i.mode ? " " + i.mode : ""} · last: ${i.last}` : " · waiting for prices");
+}
+async function loadExcel(fill = true) {
+  try { xlInfo = await api("/api/excel"); } catch { return; }
+  if (fill) {
+    $("#xlOn").checked = xlInfo.on; $("#xlPath").value = xlInfo.path || ""; $("#xlPick").value = xlInfo.pickup_col || "";
+    $("#xlDrop").value = xlInfo.dropoff_col || ""; $("#xlHead").value = xlInfo.header_row || 1; $("#xlLow").checked = xlInfo.lowest !== false;
+    xlSheets(xlInfo.sheet ? [xlInfo.sheet] : [], xlInfo.sheet);
+    const local = xlInfo.local !== false;
+    document.querySelectorAll("#xlCard input, #xlCard select, #xlBrowse, #xlSave").forEach((el) => (el.disabled = !local));
+    if (local && xlInfo.path) api(`/api/excel/sheets?path=${encodeURIComponent(xlInfo.path)}`).then((j) => xlSheets(j.sheets, xlInfo.sheet)).catch(() => {});
+  }
+  xlStatusText(xlInfo);
+}
+$("#xlBrowse").onclick = async () => {
+  toast("Choose the file in the window that opened…");
+  try {
+    const j = await api("/api/excel/browse", { method: "POST" });
+    if (!j.path) return;
+    $("#xlPath").value = j.path; xlSheets(j.sheets, j.sheets && j.sheets[0]);
+    if (j.error) toast("⚠ " + j.error);
+  } catch (e) { toast("Error: " + e.message); }
+};
+$("#xlPath").onchange = () => api(`/api/excel/sheets?path=${encodeURIComponent($("#xlPath").value.trim())}`)
+  .then((j) => xlSheets(j.sheets, j.sheets[0])).catch((e) => toast("⚠ " + e.message));
+$("#xlSave").onclick = async () => {
+  try {
+    xlInfo = await api("/api/excel", { method: "POST", body: JSON.stringify(xlForm()) });
+    loadExcel();
+    toast(xlInfo.on ? "✓ Prices will be written to Excel" : "Excel writing is off");
+  } catch (e) { toast("Error: " + e.message); xlStatusText({ ...xlInfo, available: true, error: e.message }); }
+};
+$("#xlOn").onchange = () => $("#xlSave").click();
+$("#xlLoad").onclick = async () => {
+  try {
+    if (xlInfo.local !== false && (xlInfo.path !== $("#xlPath").value.trim() || xlInfo.sheet !== $("#xlSheet").value)) {
+      xlInfo = await api("/api/excel", { method: "POST", body: JSON.stringify(xlForm()) });
+    }
+    const j = await api("/api/excel/places");
+    if (!j.places.length) return toast("No trips found in this sheet (check the pickup/dropoff columns and the header row)");
+    const have = new Set(rows.map((r) => `${r.pickup}|${r.dropoff}`.toLowerCase()));
+    rows = rows.filter((r) => r.status !== "new" || r.pickup.trim() || r.dropoff.trim());
+    let n = 0;
+    for (const p of j.places) {
+      if (have.has(`${p.pickup}|${p.dropoff}`.toLowerCase())) continue;
+      rows.push({ key: newKey(), pickup: p.pickup, dropoff: p.dropoff, status: "new", results: {} }); n++;
+    }
+    if (!rows.length) rows.push({ key: newKey(), pickup: "", dropoff: "", status: "new", results: {} });
+    saveRows(); renderRows();
+    toast(`${n} trip(s) loaded from Excel`);
+  } catch (e) { toast("Error: " + e.message); }
+};
+setInterval(() => { if (!document.hidden && xlInfo.on) loadExcel(false); }, 3000);
+
 // ------------------------------------------------------------ share link (internet)
 async function loadShare() {
   let j;
@@ -629,6 +701,7 @@ rows.forEach((r) => { if (r.status === "queued") r.status = "done"; });
 function boot() {
   loadDevices().catch((e) => ($("#err").textContent = e.message)).finally(() => { renderRows(); loadHistory(); joinRunning(); pollPhones(); });
   loadShare();
+  loadExcel();
 }
 
 // ------------------------------------------------------------ public site: find the agent on this computer
