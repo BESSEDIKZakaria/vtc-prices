@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=1795806827">
+<link rel="stylesheet" href="style.css?v=1795807980">
 </head>
 <body>
 <header>
@@ -64,6 +64,11 @@
         <button class="ghost" id="clearDone">Remove finished</button>
       </div>
     </div>
+    <div class="lists">
+      <label>Pickups <small>(one per line)</small><textarea id="pickList" rows="6" placeholder="Bab Ezzouar, Alger&#10;Kouba, Alger&#10;El Biar"></textarea></label>
+      <label>Dropoffs <small>(one per line, same order)</small><textarea id="dropList" rows="6" placeholder="Hydra, Alger&#10;Aéroport Houari Boumediene&#10;Cheraga"></textarea></label>
+    </div>
+    <div class="lists-bar"><button class="primary" id="listsAdd" disabled>Add trips</button><span id="listsCount" class="muted"></span></div>
     <div id="pasteBox" class="hidden paste">
       <textarea id="batchText" rows="5" placeholder="Paste here from Excel (2 columns) or one trip per line:  pickup | dropoff&#10;Bab Ezzouar, Alger | Hydra, Alger&#10;Kouba, Alger | Aéroport Houari Boumediene"></textarea>
       <button id="pasteAdd">Add these places</button>
@@ -74,7 +79,8 @@
       <div class="mode">
         <label><input type="radio" name="mode" value="fast" checked> Fast (all apps together)</label>
         <label><input type="radio" name="mode" value="safe"> Safe (one app after another)</label>
-        <label><input type="checkbox" id="lowest" checked> Lowest possible price (inDrive, Heetch…)</label>
+        <label><input type="checkbox" id="turbo" checked> ⚡ Turbo (faster; untick it if an app starts failing)</label>
+        <label><input type="checkbox" id="lowest"> Lowest possible price (inDrive, Heetch…, slower)</label>
         <label class="repeat"><input type="checkbox" id="gapOn"> ⏱ Start one trip every <input type="number" id="gapEvery" min="3" step="1" value="5"> minutes</label>
       </div>
       <div class="actions">
@@ -93,10 +99,23 @@
   </section>
 
   <section class="card" id="xlCard">
-    <div class="head"><h2>📗 Write prices to Excel</h2>
+    <div class="head"><h2>📗 Write prices to a sheet</h2>
       <label class="toggle"><input type="checkbox" id="xlOn"> On</label></div>
+    <div class="sched-kind xl-target">
+      <label><input type="radio" name="xlTarget" value="gsheet" checked> Google Sheets (online, many people)</label>
+      <label><input type="radio" name="xlTarget" value="excel"> Excel file on this computer</label>
+    </div>
+    <div class="xl-g">
+      <ol class="xl-steps">
+        <li>Open your Google Sheet → <b>Extensions</b> → <b>Apps Script</b>.</li>
+        <li>Delete what is there and paste the script: <button class="ghost" id="xlCopyScript">📋 Copy the script</button></li>
+        <li>Click <b>Deploy</b> → <b>New deployment</b> → ⚙ <b>Web app</b>. Execute as: <b>Me</b>, Who has access: <b>Anyone</b> → <b>Deploy</b>, then allow access with your Google account.</li>
+        <li>Copy the <b>Web app URL</b> and paste it here:</li>
+      </ol>
+      <input id="xlUrl" placeholder="https://script.google.com/macros/s/…/exec">
+    </div>
     <div class="xl-grid">
-      <label>Excel file<span class="xl-file"><input id="xlPath" placeholder="C:\Users\...\prices.xlsx"><button class="ghost" id="xlBrowse">Choose…</button></span></label>
+      <label class="xl-e">Excel file<span class="xl-file"><input id="xlPath" placeholder="C:\Users\...\prices.xlsx"><button class="ghost" id="xlBrowse">Choose…</button></span></label>
       <label>Sheet<select id="xlSheet"></select></label>
       <label>Pickup column<input id="xlPick" placeholder="auto (A)" maxlength="3"></label>
       <label>Dropoff column<input id="xlDrop" placeholder="auto (B)" maxlength="3"></label>
@@ -105,8 +124,8 @@
     </div>
     <div class="actions"><button class="primary" id="xlSave">Save</button><button class="ghost" id="xlLoad">⬆ Load the places from this sheet</button></div>
     <p class="hint" id="xlStatus"></p>
-    <p class="hint">Each price is written as soon as it is found, on the row of its pickup and dropoff, in the column named after the app ("Heetch", "Heetch lowest"…). Missing columns are added in the header row, and a trip that is not in the sheet is added under the last row.
-      If the file is open in Excel you see the cells fill in live; if it is closed, the file is updated directly.</p>
+    <p class="hint">Each price is written as soon as it is found, on the row of its pickup and dropoff, under the column whose header is the app's name ("Heetch", "Uber", "inDrive"…; "Heetch lowest" for the lowest price). A missing app column is added at the end of the header row, and a trip that is not in the sheet is added under the last row.
+      Google Sheets: many people can type in the sheet at the same time; the program only writes the price cells, and writes from several computers wait for each other.</p>
   </section>
 
   <section class="card">
@@ -123,6 +142,6 @@
     <div id="toast" class="toast hidden">Copied ✓</div>
   </section>
 </main>
-<script src="app.js?v=1795806827"></script>
+<script src="app.js?v=1795807980"></script>
 </body>
 </html>

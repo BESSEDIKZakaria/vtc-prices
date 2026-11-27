@@ -389,7 +389,7 @@ $("#start").onclick = async () => {
     if (!apps.length) return ($("#err").textContent = "Choose at least one app.");
     const mode = document.querySelector('input[name="mode"]:checked').value;
     const j = await api("/api/jobs", { method: "POST", body: JSON.stringify({
-      trips: payload, apps, mode, serials: [...state.selDevices], lowest: $("#lowest").checked, gap: gapMinutes() }) });
+      trips: payload, apps, mode, serials: [...state.selDevices], lowest: $("#lowest").checked, gap: gapMinutes(), turbo: $("#turbo").checked }) });
     if (j.joined) { // the phone was busy: our places were queued in the running search
       if (state.job !== j.id) { state.job = j.id; state.logCount = 0; }
       attach(j.trips, j.id);
@@ -570,8 +570,35 @@ $("#copyHistPrices").onclick = () => copyGrid(histGroups.map((g) => g.byApp), hi
 $("#copyPrices").onclick = () => copyGrid(searchedRows().map(latest), rowAppNames());
 $("#clearHist").onclick = async () => { if (confirm("Clear the whole history?")) { await api("/api/history", { method: "DELETE" }); loadHistory(); } };
 $("#refreshDevices").onclick = () => { lastPhonesJson = ""; loadDevices().then(() => loadApps(true)); };
-$("#lowest").checked = load("lowest", true);
-$("#lowest").onchange = (e) => save("lowest", e.target.checked);
+$("#lowest").checked = load("lowest2", false); // off by default: finding the lowest price takes many taps
+$("#lowest").onchange = (e) => save("lowest2", e.target.checked);
+$("#turbo").checked = load("turbo", true);
+$("#turbo").onchange = (e) => save("turbo", e.target.checked);
+
+// ------------------------------------------------------------ two lists: all pickups | all dropoffs, paired line by line
+function listLines(id) { return $(id).value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean); }
+function updateLists() {
+  const p = listLines("#pickList"), d = listLines("#dropList");
+  const b = $("#listsAdd");
+  b.disabled = !p.length && !d.length;
+  if (!p.length && !d.length) { $("#listsCount").textContent = ""; return; }
+  const ok = p.length === d.length;
+  $("#listsCount").textContent = ok ? `${p.length} trip(s): line 1 with line 1, line 2 with line 2…`
+    : `⚠ ${p.length} pickup(s) but ${d.length} dropoff(s): each pickup needs its dropoff on the same line`;
+  $("#listsCount").className = ok ? "muted" : "err";
+  b.textContent = ok ? `Add ${p.length} trip(s)` : "Add trips";
+}
+["#pickList", "#dropList"].forEach((id) => { $(id).value = load(id, ""); $(id).oninput = () => { save(id, $(id).value); updateLists(); }; });
+updateLists();
+$("#listsAdd").onclick = () => {
+  const p = listLines("#pickList"), d = listLines("#dropList");
+  if (p.length !== d.length) return toast(`${p.length} pickups but ${d.length} dropoffs: they must be the same number`);
+  rows = rows.filter((r) => r.status !== "new" || r.pickup.trim() || r.dropoff.trim());
+  p.forEach((x, i) => rows.push({ key: newKey(), pickup: x, dropoff: d[i], status: "new", results: {} }));
+  $("#pickList").value = $("#dropList").value = ""; save("#pickList", ""); save("#dropList", "");
+  updateLists(); saveRows(); renderRows();
+  toast(`${p.length} trip(s) added: click "Start search"`);
+};
 
 // ------------------------------------------------------------ spacing: one trip every N minutes
 $("#gapOn").checked = load("gapOn", false);
@@ -604,10 +631,19 @@ setInterval(() => { if (!isRunning() && !document.hidden) joinRunning(); }, 5000
 // ------------------------------------------------------------ Excel: every price written into the user's sheet
 let xlInfo = {};
 function xlForm() {
-  return { on: $("#xlOn").checked, path: $("#xlPath").value.trim(), sheet: $("#xlSheet").value,
+  return { on: $("#xlOn").checked, target: xlTarget(), url: $("#xlUrl").value.trim(), path: $("#xlPath").value.trim(), sheet: $("#xlSheet").value,
     pickup_col: $("#xlPick").value.trim(), dropoff_col: $("#xlDrop").value.trim(),
     header_row: +$("#xlHead").value || 1, lowest: $("#xlLow").checked };
 }
+function xlTarget() { return document.querySelector('input[name="xlTarget"]:checked').value; }
+function xlShowTarget() { $("#xlCard").classList.toggle("gs", xlTarget() === "gsheet"); }
+document.querySelectorAll('input[name="xlTarget"]').forEach((r) => (r.onchange = () => { xlShowTarget(); xlSheets([], ""); }));
+$("#xlUrl").onchange = () => api(`/api/excel/sheets?path=${encodeURIComponent($("#xlUrl").value.trim())}`)
+  .then((j) => { xlSheets(j.sheets, j.sheets[0]); toast("✓ Connected to the Google Sheet"); }).catch((e) => toast("⚠ " + e.message));
+$("#xlCopyScript").onclick = async () => {
+  try { const j = await api("/api/excel/script"); copyText(j.script, "✓ Script copied: paste it in Apps Script"); }
+  catch (e) { toast("Error: " + e.message); }
+};
 function xlSheets(list, pick) {
   $("#xlSheet").innerHTML = (list || []).map((n) => `<option ${n === pick ? "selected" : ""}>${esc(n)}</option>`).join("");
 }
@@ -615,21 +651,27 @@ function xlStatusText(i) {
   const el = $("#xlStatus");
   el.className = "hint " + (i.error ? "bad" : i.on ? "ok" : "");
   if (!i.available) return (el.textContent = "Excel writing is not installed: restart start.bat (it installs what is missing).");
+  const where = i.target === "gsheet" ? "Google Sheet" : (i.path || "").split("\\").pop();
   if (i.error) return (el.textContent = "⚠ " + i.error);
   if (i.waiting && i.on) { el.className = "hint bad"; return (el.textContent = "⏳ " + i.waiting); }
-  if (!i.on) return (el.textContent = "Off. Choose the file and the sheet, tick On, then Save.");
-  el.textContent = `✓ On: ${i.path.split("\\").pop()} › ${i.sheet}` +
+  if (!i.on) return (el.textContent = i.target === "gsheet" ? "Off. Follow the 4 steps, pick the sheet, then tick On." : "Off. Choose the file and the sheet, tick On, then Save.");
+  el.textContent = `✓ On: ${where} › ${i.sheet}` +
     (i.written ? ` · ${i.written} price(s) written${i.mode ? " " + i.mode : ""} · last: ${i.last}` : " · waiting for prices");
 }
 async function loadExcel(fill = true) {
   try { xlInfo = await api("/api/excel"); } catch { return; }
   if (fill) {
+    const t = document.querySelector(`input[name="xlTarget"][value="${xlInfo.target || "gsheet"}"]`);
+    if (t) t.checked = true;
+    xlShowTarget();
+    $("#xlUrl").value = xlInfo.url || "";
     $("#xlOn").checked = xlInfo.on; $("#xlPath").value = xlInfo.path || ""; $("#xlPick").value = xlInfo.pickup_col || "";
     $("#xlDrop").value = xlInfo.dropoff_col || ""; $("#xlHead").value = xlInfo.header_row || 1; $("#xlLow").checked = xlInfo.lowest !== false;
     xlSheets(xlInfo.sheet ? [xlInfo.sheet] : [], xlInfo.sheet);
     const local = xlInfo.local !== false;
-    document.querySelectorAll("#xlCard input, #xlCard select, #xlBrowse, #xlSave").forEach((el) => (el.disabled = !local));
-    if (local && xlInfo.path) api(`/api/excel/sheets?path=${encodeURIComponent(xlInfo.path)}`).then((j) => xlSheets(j.sheets, xlInfo.sheet)).catch(() => {});
+    document.querySelectorAll("#xlCard input, #xlCard select, #xlBrowse, #xlSave, #xlCopyScript").forEach((el) => (el.disabled = !local));
+    const src = xlInfo.target === "gsheet" ? xlInfo.url : xlInfo.path;
+    if (local && src) api(`/api/excel/sheets?path=${encodeURIComponent(src)}`).then((j) => xlSheets(j.sheets, xlInfo.sheet)).catch(() => {});
   }
   xlStatusText(xlInfo);
 }
@@ -654,7 +696,8 @@ $("#xlSave").onclick = async () => {
 $("#xlOn").onchange = () => $("#xlSave").click();
 $("#xlLoad").onclick = async () => {
   try {
-    if (xlInfo.local !== false && (xlInfo.path !== $("#xlPath").value.trim() || xlInfo.sheet !== $("#xlSheet").value)) {
+    const f = xlForm();
+    if (xlInfo.local !== false && (xlInfo.path !== f.path || xlInfo.url !== f.url || xlInfo.target !== f.target || xlInfo.sheet !== f.sheet)) {
       xlInfo = await api("/api/excel", { method: "POST", body: JSON.stringify(xlForm()) });
     }
     const j = await api("/api/excel/places");

@@ -176,3 +176,14 @@ th { white-space: nowrap; }
 .xl-file { display: flex; gap: 6px; }
 .xl-file input { flex: 1; }
 #xlStatus.ok { color: var(--ok); } #xlStatus.bad { color: var(--danger, #d33); }
+.lists { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
+.lists label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
+.lists textarea { font-size: 14px; line-height: 1.5; }
+.lists-bar { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+@media (max-width: 640px) { .lists { grid-template-columns: 1fr; } }
+.xl-target { margin-bottom: 10px; }
+.xl-g { margin-bottom: 10px; }
+.xl-steps { margin: 0 0 8px; padding-left: 20px; font-size: 14px; line-height: 1.8; }
+.xl-steps button { padding: 3px 10px; font-size: 13px; }
+#xlCard.gs .xl-e { display: none; }
+#xlCard:not(.gs) .xl-g { display: none; }
